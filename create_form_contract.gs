@@ -323,17 +323,24 @@ function createContractForm() {
     .setTitle('申込コンテンツに関する備考');
 
   // ============================================================
-  // 協会入会（対象コンテンツ申込者は自動的にこのページに進む）
+  // 協会入会判定ページ
   // ============================================================
-  form.addPageBreakItem().setTitle('一般社団法人 ちいさな成功体験推進協会 入会申込');
+  var pageAssociationCheck = form.addPageBreakItem().setTitle('協会入会の確認');
+
+  var associationCheckItem = form.addMultipleChoiceItem()
+    .setTitle('協会入会の確認')
+    .setHelpText(
+      'マインクラフトコース・美文字キッズ教室・習字の筆っこ・算数国語英語教室のいずれかを申込された方は、\n' +
+      '一般社団法人 ちいさな成功体験推進協会への入会が必須です。'
+    )
+    .setRequired(true);
+
+  // 協会入会ページ
+  var pageAssociation = form.addPageBreakItem().setTitle('一般社団法人 ちいさな成功体験推進協会 入会申込');
 
   form.addSectionHeaderItem()
     .setTitle('協会入会について')
     .setHelpText(
-      '以下のコンテンツをお申込みの場合、一般社団法人 ちいさな成功体験推進協会への入会が必須です。\n' +
-      '該当するコンテンツを申込された方はご記入ください。\n' +
-      '該当しない方は空欄のまま次へお進みください。\n\n' +
-      '【対象コンテンツ】\n・マインクラフトコース\n・美文字キッズ教室\n・習字の筆っこ\n・算数・国語・英語教室\n\n' +
       '【協会費用】\n・入会金: 10,000円（税別）\n・月会費: 1,000円/月（税別）\n' +
       '※2教場目以降は1教場につき月会費が1,000円追加\n' +
       '※入会規定により、1年以上教育事業に携わっていること又は理事からの推薦が必要になります。'
@@ -369,7 +376,15 @@ function createContractForm() {
     .setValidation(FormApp.createTextValidation().requireTextIsEmail().build());
   form.addTextItem().setTitle('【検定】教室名');
 
-  // 分岐設定不要（全員が協会ページを通過→送信）
+  // 送信完了ページ
+  var pageEnd = form.addPageBreakItem().setTitle('入力完了');
+  pageEnd.setGoToPage(FormApp.PageNavigationType.SUBMIT);
+
+  // 協会入会分岐設定
+  associationCheckItem.setChoices([
+    associationCheckItem.createChoice('上記コンテンツを申込したので協会入会に進む', pageAssociation),
+    associationCheckItem.createChoice('上記コンテンツは申込していない', pageEnd)
+  ]);
 
   // フォームID保存
   PropertiesService.getScriptProperties().setProperty('CONTRACT_FORM_ID', form.getId());

@@ -244,9 +244,31 @@ function onFormSubmit(e) {
     }
   }
 
-  var assocFormAnswer = formData['協会入会'] || '';
-  if (needsAssociation || assocFormAnswer.indexOf('入会申込') >= 0) {
+  var assocFormAnswer = formData['協会入会の確認'] || '';
+  var userSaidYes = assocFormAnswer.indexOf('協会入会に進む') >= 0;
+
+  if (needsAssociation || userSaidYes) {
     writeToAssociationSheet_(ss, formData, timestamp);
+  }
+
+  // 対象コンテンツを選択したのに「申込していない」を選んだ場合、Telegram通知
+  if (needsAssociation && !userSaidYes) {
+    var TELEGRAM_TOKEN = '8747647853:AAGdZh8StRFPie6Q9fUsLCecojSCqhMgpho';
+    var TELEGRAM_CHAT_ID = '-5016632212';
+    var msg = '⚠️ 協会入会の不整合\n\n' +
+      '塾名: ' + (formData['塾名'] || '') + '\n' +
+      '対象コンテンツを申込しているが、協会入会を「申込していない」と回答しています。\n' +
+      '手動で確認してください。';
+    try {
+      UrlFetchApp.fetch('https://api.telegram.org/bot' + TELEGRAM_TOKEN + '/sendMessage', {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: msg }),
+        muteHttpExceptions: true,
+      });
+    } catch (e) {
+      Logger.log('Telegram通知エラー: ' + e.message);
+    }
   }
 
   // 6. Webhookでらくらく自動登録をトリガー
