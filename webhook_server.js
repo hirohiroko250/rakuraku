@@ -286,6 +286,113 @@ async function handleTelegramCallback(data, query) {
   }
 }
 
+// ========== 既存データ照合 ==========
+async function checkDuplicate(data) {
+  const allData = await getSheetData(SHEET_ALL);
+  if (allData.length <= 1) return { found: false, matches: [] };
+
+  const headers = allData[0];
+  const matches = [];
+
+  // 照合対象フィールド（全件一覧のヘッダーに対応する列インデックス）
+  const jukuNameCol = headers.indexOf('塾名');
+  const jukuKanaCol = headers.indexOf('塾名（ヨミ）');
+  const telCol = headers.indexOf('法人電話');
+  const emailCol = headers.indexOf('窓口メール');
+  const corpEmailCol = headers.indexOf('法人メール');
+  const statusCol = headers.indexOf('処理ステータス');
+
+  for (let i = 1; i < allData.length; i++) {
+    const row = allData[i];
+    const rowMatches = [];
+
+    // 塾名の部分一致
+    if (data.jukuName && jukuNameCol >= 0) {
+      const existingName = (row[jukuNameCol] || '').trim();
+      if (existingName && (
+        existingName.includes(data.jukuName) ||
+        data.jukuName.includes(existingName) ||
+        levenshteinSimilarity(existingName, data.jukuName) > 0.6
+      )) {
+        rowMatches.push({ field: '塾名', existing: existingName, new: data.jukuName });
+      }
+    }
+
+    // 塾名（ヨミ）の部分一致
+    if (data.jukuNameKana && jukuKanaCol >= 0) {
+      const existingKana = (row[jukuKanaCol] || '').trim();
+      if (existingKana && (
+        existingKana.includes(data.jukuNameKana) ||
+        data.jukuNameKana.includes(existingKana)
+      )) {
+        rowMatches.push({ field: '塾名（ヨミ）', existing: existingKana, new: data.jukuNameKana });
+      }
+    }
+
+    // 電話番号の一致（ハイフン除去して比較）
+    if (data.tel && telCol >= 0) {
+      const existingTel = (row[telCol] || '').replace(/[-\s]/g, '');
+      const newTel = data.tel.replace(/[-\s]/g, '');
+      if (existingTel && newTel && existingTel === newTel) {
+        rowMatches.push({ field: '電話番号', existing: row[telCol], new: data.tel });
+      }
+    }
+
+    // メールアドレスの一致
+    if (data.contactEmail && emailCol >= 0) {
+      const existingEmail = (row[emailCol] || '').trim().toLowerCase();
+      const newEmail = data.contactEmail.trim().toLowerCase();
+      if (existingEmail && newEmail && existingEmail === newEmail) {
+        rowMatches.push({ field: 'メール（窓口）', existing: row[emailCol], new: data.contactEmail });
+      }
+    }
+
+    if (data.corpEmail && corpEmailCol >= 0) {
+      const existingCorpEmail = (row[corpEmailCol] || '').trim().toLowerCase();
+      const newCorpEmail = data.corpEmail.trim().toLowerCase();
+      if (existingCorpEmail && newCorpEmail && existingCorpEmail === newCorpEmail) {
+        rowMatches.push({ field: 'メール（法人）', existing: row[corpEmailCol], new: data.corpEmail });
+      }
+    }
+
+    if (rowMatches.length > 0) {
+      matches.push({
+        row: i + 1,
+        existingName: row[jukuNameCol] || '(不明)',
+        existingTel: row[telCol] || '',
+        status: statusCol >= 0 ? (row[statusCol] || '') : '',
+        matchedFields: rowMatches,
+      });
+    }
+  }
+
+  return { found: matches.length > 0, matches };
+}
+
+/**
+ * レーベンシュタイン類似度（0-1、1が完全一致）
+ */
+function levenshteinSimilarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const maxLen = Math.max(a.length, b.length);
+  if (maxLen === 0) return 1;
+
+  const matrix = [];
+  for (let i = 0; i <= a.length; i++) {
+    matrix[i] = [i];
+    for (let j = 1; j <= b.length; j++) {
+      if (i === 0) { matrix[i][j] = j; continue; }
+      matrix[i][j] = Math.min(
+        matrix[i - 1][j] + 1,
+        matrix[i][j - 1] + 1,
+        matrix[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+    }
+  }
+  return 1 - matrix[a.length][b.length] / maxLen;
+}
+
 // ========== 文字数チェック ==========
 function checkFieldLimits(formData) {
   const issues = [];
@@ -631,7 +738,47 @@ async function handleWebhook(body) {
       applicationType: row[21] || 'WEB',
     };
 
-    // 文字数チェック
+    // ===== Step 1: 既存データ照合 =====
+    console.log('  既存データ照合中...');
+    const dupResult = await checkDuplicate(data);
+
+    if (dupResult.found) {
+      // 類似データあり → Telegram通知して確認
+      let msg = `🔍 <b>類似データ検出: ${data.jukuName}</b>\n\n`;
+      msg += `以下の既存データと一致する可能性があります。\n\n`;
+
+      for (const match of dupResult.matches.slice(0, 5)) {
+        msg += `<b>行${match.row}: ${match.existingName}</b>`;
+        if (match.existingTel) msg += ` (TEL: ${match.existingTel})`;
+        if (match.status) msg += ` [${match.status}]`;
+        msg += `\n`;
+        for (const f of match.matchedFields) {
+          msg += `  ・${f.field}: 既存「${f.existing}」≒ 新規「${f.new}」\n`;
+        }
+        msg += `\n`;
+      }
+
+      if (dupResult.matches.length > 5) {
+        msg += `...他 ${dupResult.matches.length - 5} 件\n\n`;
+      }
+
+      msg += `新規登録しますか？それとも既存データの更新ですか？`;
+
+      await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '重複確認待ち');
+      pendingApprovals.set(String(rowNum), { data, rowNum, truncated: null });
+
+      await sendTelegram(msg, {
+        inline_keyboard: [
+          [
+            { text: '✅ 新規登録する', callback_data: `approve_${rowNum}` },
+            { text: '❌ 登録しない', callback_data: `reject_${rowNum}` },
+          ]
+        ]
+      });
+      return; // 承認待ち
+    }
+
+    // ===== Step 2: 文字数チェック =====
     const formDataForCheck = {
       '塾名': data.jukuName,
       '塾名（ヨミ）': data.jukuNameKana,
@@ -669,7 +816,7 @@ async function handleWebhook(body) {
         ]
       });
     } else {
-      // 文字数OK → そのまま登録
+      // ===== Step 3: 問題なし → 登録実行 =====
       await processRegistration(data, rowNum, null);
     }
   }
