@@ -108,6 +108,20 @@ async function getSheetGids() {
 }
 
 async function getSheetData(sheetName) {
+  // GAS Web App経由でリアルタイムデータを取得（キャッシュなし）
+  if (GAS_WEBAPP_URL) {
+    try {
+      const data = await postToWebApp({ action: 'read', sheet: sheetName });
+      const parsed = JSON.parse(data);
+      if (parsed.status === 'ok' && parsed.data) {
+        return parsed.data;
+      }
+    } catch (e) {
+      console.log('  [Web App読取失敗] ' + e.message + ' → CSVフォールバック');
+    }
+  }
+
+  // フォールバック: CSVエクスポート
   const gids = await getSheetGids();
   const gid = gids[sheetName] !== undefined ? gids[sheetName] : 0;
   const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/export?format=csv&gid=${gid}`;
@@ -131,6 +145,49 @@ async function getSheetData(sheetName) {
       }).on('error', reject);
     }
     fetchUrl(url, 0);
+  });
+}
+
+function postToWebApp(payload) {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify(payload);
+    const u = new URL(GAS_WEBAPP_URL);
+
+    const req = https.request({
+      hostname: u.hostname,
+      path: u.pathname + u.search,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(body),
+      },
+    }, res => {
+      if (res.statusCode === 302 || res.statusCode === 301) {
+        // GAS Web AppのリダイレクトはGETでフォロー
+        const redirectUrl = res.headers.location;
+        function followRedirect(url, count) {
+          if (count > 5) { reject(new Error('リダイレクト過多')); return; }
+          const ru = new URL(url);
+          https.get(url, rres => {
+            if (rres.statusCode === 302 || rres.statusCode === 301) {
+              followRedirect(rres.headers.location, count + 1);
+              return;
+            }
+            let data = '';
+            rres.on('data', c => data += c);
+            rres.on('end', () => resolve(data));
+          }).on('error', reject);
+        }
+        followRedirect(redirectUrl, 0);
+        return;
+      }
+      let data = '';
+      res.on('data', c => data += c);
+      res.on('end', () => resolve(data));
+    });
+    req.on('error', reject);
+    req.write(body);
+    req.end();
   });
 }
 
@@ -158,32 +215,7 @@ async function updateSheetCell(sheetName, cell, value) {
   // GAS Web App URLが設定されている場合はそちらを使用
   if (GAS_WEBAPP_URL) {
     try {
-      return new Promise((resolve, reject) => {
-        const body = JSON.stringify({ action: 'update', sheet: sheetName, cell, value });
-        const url = new URL(GAS_WEBAPP_URL);
-
-        function doPost(targetUrl) {
-          const u = new URL(targetUrl);
-          const req = https.request({
-            hostname: u.hostname,
-            path: u.pathname + u.search,
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-          }, res => {
-            if (res.statusCode === 302 || res.statusCode === 301) {
-              doPost(res.headers.location);
-              return;
-            }
-            let data = '';
-            res.on('data', c => data += c);
-            res.on('end', () => resolve(data));
-          });
-          req.on('error', reject);
-          req.write(body);
-          req.end();
-        }
-        doPost(GAS_WEBAPP_URL);
-      });
+      await postToWebApp({ action: 'update', sheet: sheetName, cell, value });
     } catch (e) {
       console.log('  [シート更新失敗] ' + e.message);
     }
@@ -463,7 +495,7 @@ function generateCSV(data, familyCode) {
   const password = studentCode.slice(-4);
 
   // テンプレートヘッダーを使用
-  const templatePath = 'Y:/_★20170701作業用/【外販】/ユーザー基本情報/ユーザー基本情報.csv';
+  const templatePath = path.resolve(__dirname, 'template_header.csv');
   const template = fs.readFileSync(templatePath);
   const nlPos = template.indexOf(0x0A);
   const header = template.slice(0, nlPos + 1); // CRLFまで
