@@ -233,9 +233,19 @@ function onFormSubmit(e) {
   // 4. コンテンツ別シートに振り分け
   routeToContentSheets_(ss, formData, timestamp);
 
-  // 5. 協会入会シートに記録
-  var assocCheck = formData['対象コンテンツの選択確認'] || '';
-  if (assocCheck.indexOf('はい') >= 0) {
+  // 5. 協会入会シートに記録（自動判定）
+  var ASSOCIATION_COURSES = ['マインクラフトコース', '美文字キッズ教室', '習字の筆っこ', '算数・国語・英語教室'];
+  var needsAssociation = false;
+  for (var c = 0; c < ASSOCIATION_COURSES.length; c++) {
+    var courseVal = formData[ASSOCIATION_COURSES[c]] || '';
+    if (courseVal && courseVal.indexOf('申込する') >= 0) {
+      needsAssociation = true;
+      break;
+    }
+  }
+
+  var assocFormAnswer = formData['協会入会'] || '';
+  if (needsAssociation || assocFormAnswer.indexOf('入会申込') >= 0) {
     writeToAssociationSheet_(ss, formData, timestamp);
   }
 

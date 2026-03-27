@@ -33,12 +33,6 @@ function createContractForm() {
       '※IDが不明な場合は空欄で構いません。'
     );
 
-  form.addMultipleChoiceItem()
-    .setTitle('申込種別')
-    .setHelpText('該当するものをお選びください。')
-    .setChoiceValues(['お申込'])
-    .setRequired(true);
-
   // ============================================================
   // ページ3: 塾・教室情報（新規）
   // ============================================================
@@ -243,6 +237,10 @@ function createContractForm() {
       '高校生パック', '英検対策パック', '講習パック'
     ]);
 
+  form.addTextItem()
+    .setTitle('eduplus+ 利用開始希望月')
+    .setHelpText('例：2026年4月');
+
   // BUNRI VICTORY
   form.addCheckboxItem()
     .setTitle('BUNRI VICTORY（文理ヴィクトリー）')
@@ -252,31 +250,93 @@ function createContractForm() {
       'BUNRI VICTORY 難関大・医学部受験コース'
     ]);
 
-  // カルチャーキッズ
-  form.addCheckboxItem()
+  form.addTextItem()
+    .setTitle('BUNRI VICTORY 利用開始希望月')
+    .setHelpText('例：2026年4月');
+
+  // カルチャーキッズ（各コースごとに利用開始希望月）
+  form.addSectionHeaderItem()
     .setTitle('カルチャーキッズ')
-    .setChoiceValues([
-      'マインクラフトコース', 'ゲームクリエイターズコース', 'そろばん教室',
-      '美文字キッズ教室', '習字の筆っこ', '算数・国語・英語教室',
-      '100万人の速読', '思考力教材', '幼児教育・右脳開発教材',
-      'スマイル将棋', '全国学力向上テスト', '100万人の速読（単独契約）'
-    ]);
+    .setHelpText('申込するコンテンツにチェックを入れ、それぞれの利用開始希望月をご記入ください。\nコンテンツごとに異なる月を指定できます。');
+
+  form.addCheckboxItem()
+    .setTitle('マインクラフトコース')
+    .setChoiceValues(['申込する']);
+  form.addTextItem().setTitle('マインクラフトコース 利用開始希望月').setHelpText('例：2026年4月');
+
+  form.addCheckboxItem()
+    .setTitle('ゲームクリエイターズコース')
+    .setChoiceValues(['申込する']);
+  form.addTextItem().setTitle('ゲームクリエイターズコース 利用開始希望月').setHelpText('例：2026年4月');
+
+  form.addCheckboxItem()
+    .setTitle('そろばん教室')
+    .setChoiceValues(['申込する']);
+  form.addTextItem().setTitle('そろばん教室 利用開始希望月').setHelpText('例：2026年4月');
+
+  form.addCheckboxItem()
+    .setTitle('美文字キッズ教室')
+    .setChoiceValues(['申込する']);
+  form.addTextItem().setTitle('美文字キッズ教室 利用開始希望月').setHelpText('例：2026年4月');
+
+  form.addCheckboxItem()
+    .setTitle('習字の筆っこ')
+    .setChoiceValues(['申込する']);
+  form.addTextItem().setTitle('習字の筆っこ 利用開始希望月').setHelpText('例：2026年4月');
+
+  form.addCheckboxItem()
+    .setTitle('算数・国語・英語教室')
+    .setChoiceValues(['申込する']);
+  form.addTextItem().setTitle('算数・国語・英語教室 利用開始希望月').setHelpText('例：2026年4月');
+
+  form.addCheckboxItem()
+    .setTitle('100万人の速読')
+    .setChoiceValues(['申込する']);
+  form.addTextItem().setTitle('100万人の速読 利用開始希望月').setHelpText('例：2026年4月');
+
+  form.addCheckboxItem()
+    .setTitle('思考力教材')
+    .setChoiceValues(['申込する']);
+  form.addTextItem().setTitle('思考力教材 利用開始希望月').setHelpText('例：2026年4月');
+
+  form.addCheckboxItem()
+    .setTitle('幼児教育・右脳開発教材')
+    .setChoiceValues(['申込する']);
+  form.addTextItem().setTitle('幼児教育・右脳開発教材 利用開始希望月').setHelpText('例：2026年4月');
+
+  form.addCheckboxItem()
+    .setTitle('スマイル将棋')
+    .setChoiceValues(['申込する']);
+  form.addTextItem().setTitle('スマイル将棋 利用開始希望月').setHelpText('例：2026年4月');
+
+  form.addCheckboxItem()
+    .setTitle('全国学力向上テスト')
+    .setChoiceValues(['申込する']);
+  form.addTextItem().setTitle('全国学力向上テスト 利用開始希望月').setHelpText('例：2026年4月');
+
+  form.addCheckboxItem()
+    .setTitle('100万人の速読（単独契約）')
+    .setChoiceValues(['申込する']);
+  form.addTextItem().setTitle('100万人の速読（単独契約）利用開始希望月').setHelpText('例：2026年4月');
 
   form.addParagraphTextItem()
     .setTitle('申込コンテンツに関する備考');
 
   // ============================================================
-  // 協会入会確認
+  // 協会入会確認（自動案内）
   // ============================================================
-  var pageAssociationCheck = form.addPageBreakItem().setTitle('協会入会確認');
+  var pageAssociationCheck = form.addPageBreakItem().setTitle('一般社団法人 ちいさな成功体験推進協会');
+
+  form.addSectionHeaderItem()
+    .setTitle('協会入会について')
+    .setHelpText(
+      '以下のコンテンツをお申込みの場合、一般社団法人 ちいさな成功体験推進協会への入会が必須です。\n\n' +
+      '【対象コンテンツ】\n・マインクラフトコース\n・美文字キッズ教室\n・習字の筆っこ\n・算数・国語・英語教室\n\n' +
+      '上記のいずれかをお申込みされた方は「入会申込に進む」を選択してください。'
+    );
 
   var associationCheckItem = form.addMultipleChoiceItem()
-    .setTitle('対象コンテンツの選択確認')
-    .setHelpText(
-      '以下のコンテンツを選択された場合、一般社団法人 ちいさな成功体験推進協会への入会が必須です。\n\n' +
-      '【対象コンテンツ】\n・マインクラフトコース\n・美文字キッズ教室\n・習字の筆っこ\n・算数・国語・英語教室\n\n' +
-      '上記のいずれかを選択されましたか？'
-    )
+    .setTitle('協会入会')
     .setRequired(true);
 
   // 協会入会ページ
@@ -327,8 +387,8 @@ function createContractForm() {
 
   // 協会分岐設定
   associationCheckItem.setChoices([
-    associationCheckItem.createChoice('はい（協会入会が必要なコンテンツを選択した）', pageAssociation),
-    associationCheckItem.createChoice('いいえ（対象コンテンツは選択していない）', pageEnd)
+    associationCheckItem.createChoice('入会申込に進む（対象コンテンツを申込した）', pageAssociation),
+    associationCheckItem.createChoice('対象コンテンツは申込していない', pageEnd)
   ]);
 
   // フォームID保存
