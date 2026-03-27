@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>名大SKY コンテンツ総合申込書</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Google Sans', 'Noto Sans JP', Arial, sans-serif; background: #f0ebf8; padding: 20px; }
+  .form-container { max-width: 640px; margin: 0 auto; }
+  .form-header {
+    background: #673ab7; color: white; border-radius: 8px 8px 0 0;
+    padding: 24px; border-top: 10px solid #512da8;
+  }
+  .form-header h1 { font-size: 24px; margin-bottom: 12px; }
+  .form-header p { font-size: 14px; line-height: 1.6; opacity: 0.95; white-space: pre-line; }
+  .section {
+    background: white; border-radius: 8px; padding: 24px;
+    margin-top: 12px; border: 1px solid #dadce0; box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  }
+  .page-header {
+    background: #ede7f6; border-radius: 8px; padding: 16px 24px;
+    margin-top: 24px; border: 1px solid #d1c4e9;
+    font-size: 16px; font-weight: 600; color: #4527a0;
+  }
+  .section-header {
+    background: white; border-radius: 8px; padding: 24px;
+    margin-top: 24px; border: 1px solid #dadce0; border-left: 4px solid #673ab7;
+  }
+  .section-header h2 { font-size: 18px; color: #202124; margin-bottom: 8px; }
+  .section-header p { font-size: 13px; color: #5f6368; line-height: 1.6; white-space: pre-line; }
+  .question { margin-bottom: 24px; }
+  .question:last-child { margin-bottom: 0; }
+  .question label {
+    display: block; font-size: 14px; color: #202124; margin-bottom: 8px; font-weight: 500;
+  }
+  .required::after { content: ' *'; color: #d93025; }
+  .help-text { font-size: 12px; color: #5f6368; margin-bottom: 8px; line-height: 1.5; white-space: pre-line; }
+  input[type="text"], input[type="email"] {
+    width: 100%; border: none; border-bottom: 1px solid #dadce0;
+    padding: 8px 0; font-size: 14px; outline: none; color: #202124;
+  }
+  input[type="text"]:focus, input[type="email"]:focus { border-bottom: 2px solid #673ab7; }
+  textarea {
+    width: 100%; border: 1px solid #dadce0; border-radius: 4px;
+    padding: 12px; font-size: 14px; min-height: 80px; resize: vertical;
+    font-family: inherit; outline: none;
+  }
+  .radio-group, .checkbox-group { margin-top: 4px; }
+  .radio-group label, .checkbox-group label {
+    display: flex; align-items: flex-start; font-weight: 400;
+    padding: 8px 0; cursor: pointer; gap: 12px;
+  }
+  .radio-group input, .checkbox-group input { margin-top: 2px; flex-shrink: 0; }
+  .notice-box {
+    background: #fff3e0; border-radius: 8px; padding: 20px;
+    margin-top: 12px; border: 1px solid #ffe0b2; border-left: 4px solid #ff9800;
+  }
+  .notice-box h3 { font-size: 15px; color: #e65100; margin-bottom: 10px; }
+  .notice-box p, .notice-box ul { font-size: 13px; color: #5f6368; line-height: 1.8; }
+  .notice-box ul { padding-left: 20px; }
+  .skip-notice {
+    background: #e3f2fd; border-radius: 8px; padding: 16px 24px;
+    margin-top: 12px; border: 1px solid #90caf9; border-left: 4px solid #1976d2;
+    font-size: 13px; color: #1565c0;
+  }
+  .skip-notice strong { color: #0d47a1; }
+  .existing-only {
+    border-left: 4px solid #ff9800;
+  }
+  .existing-only .page-label { color: #e65100; font-size: 12px; margin-bottom: 4px; }
+  .new-only { opacity: 1; }
+  .new-only-label {
+    display: inline-block; background: #e8f5e9; color: #2e7d32;
+    font-size: 11px; padding: 2px 10px; border-radius: 10px; margin-left: 8px;
+  }
+  .submit-area { text-align: left; margin-top: 24px; padding-bottom: 40px; }
+  .submit-btn {
+    background: #673ab7; color: white; border: none; border-radius: 4px;
+    padding: 10px 24px; font-size: 14px; cursor: pointer;
+  }
+  .internal-section {
+    background: #f3e5f5; border-radius: 8px; padding: 24px;
+    margin-top: 12px; border: 1px solid #ce93d8;
+  }
+  .internal-section h2 { color: #6a1b9a; }
+  .nav-btn { background: #673ab7; color: white; border: none; border-radius: 4px; padding: 8px 20px; font-size: 13px; cursor: pointer; margin-top: 12px; }
+  .badge-new { display: inline-block; background: #e8f5e9; color: #2e7d32; font-size: 11px; padding: 2px 8px; border-radius: 10px; margin-left: 6px; }
+</style>
+</head>
+<body>
+
+<div class="form-container">
+
+  <!-- ヘッダー -->
+  <div class="form-header">
+    <h1>名大SKY コンテンツ総合申込書</h1>
+    <p>名大SKYコンテンツ総合申込書。
+ご契約だけではなく体験をご希望の塾様もこちらの様式にご記入ください。</p>
+  </div>
+
+  <!-- メールアドレス（自動収集） -->
+  <div class="section">
+    <div class="question">
+      <label class="required">メールアドレス</label>
+      <input type="email" placeholder="有効なメールアドレス">
+    </div>
+  </div>
+
+  <!-- ========== ページ1: お客様情報確認 ========== -->
+  <div class="page-header">ページ 1</div>
+  <div class="section">
+    <div class="question">
+      <label class="required">お客様情報確認</label>
+      <div class="help-text">該当するものをお選びください。
+・現在利用中又は以前に利用していた = 現在名大SKYの有料コンテンツをご利用、又は以前にご利用されていたお客様
+・はじめてお問い合わせ = はじめてお問い合わせの塾様</div>
+      <div class="radio-group">
+        <label><input type="radio" name="type"> 現在利用中又は以前に利用していた</label>
+        <label><input type="radio" name="type"> はじめてお問い合わせ</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== ページ2: 既存ID入力（既存顧客のみ） ========== -->
+  <div class="page-header existing-only">ページ 2 <span style="color:#e65100;">※「現在利用中又は以前に利用していた」の方のみ</span></div>
+  <div class="section existing-only">
+    <div class="question">
+      <label>既存ID</label>
+      <div class="help-text">現在ご利用中のらくらくIDをご記入ください。
+※IDが不明な場合は空欄で構いません。</div>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">申込種別</label>
+      <div class="help-text">該当するものをお選びください。</div>
+      <div class="radio-group">
+        <label><input type="radio" name="apply_type_existing"> お申込</label>
+        <label><input type="radio" name="apply_type_existing"> 体験</label>
+      </div>
+    </div>
+  </div>
+  <div class="skip-notice">
+    <strong>→「申込コンテンツ・教材」へジャンプ</strong>（塾情報～経理はスキップ）
+  </div>
+
+  <!-- ========== ページ3: 申込種別（はじめてお問い合わせの方） ========== -->
+  <div class="page-header">ページ 3: 申込種別 <span class="new-only-label">はじめてお問い合わせの方</span></div>
+  <div class="section">
+    <div class="question">
+      <label class="required">申込種別</label>
+      <div class="help-text">該当するものをお選びください。</div>
+      <div class="radio-group">
+        <label><input type="radio" name="apply_type_new"> お申込 → 全項目入力へ</label>
+        <label><input type="radio" name="apply_type_new"> 体験 → 簡易入力へ</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 【お申込ルート】========== -->
+  <div style="background:#e8f5e9; border-radius:8px; padding:12px 24px; margin-top:24px; border-left:4px solid #4caf50; font-weight:600; color:#2e7d32;">お申込ルート（全項目入力）</div>
+
+  <div class="page-header">ページ 4: 塾・教室情報</div>
+  <div class="section">
+    <div class="question">
+      <label class="required">塾名</label>
+      <div class="help-text">例：個別指導学進館</div>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">塾名（ヨミ）</label>
+      <div class="help-text">全角カタカナでご入力ください。例：コベツシドウガクシンカン</div>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">会社（法人）or 個人事業主</label>
+      <div class="radio-group">
+        <label><input type="radio" name="corp"> 会社（法人）</label>
+        <label><input type="radio" name="corp"> 個人事業主</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== ページ4: 代表者情報（新規のみ） ========== -->
+  <div class="page-header">ページ 4: 代表者情報 <span class="new-only-label">はじめてお問い合わせの方</span></div>
+  <div class="section">
+    <div class="question">
+      <label class="required">代表者名</label>
+      <div class="help-text">例：山田 太郎</div>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">代表者名（ヨミ）</label>
+      <div class="help-text">例：ヤマダ タロウ</div>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">代表者 役職</label>
+      <div class="help-text">例：代表、塾長、代表取締役 など</div>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>代表者 役職（ヨミ）</label>
+      <div class="help-text">例：だいひょう、じゅくちょう など</div>
+      <input type="text">
+    </div>
+  </div>
+
+  <!-- ========== ページ5: 本社所在地（新規のみ） ========== -->
+  <div class="page-header">ページ 5: 本社所在地 <span class="new-only-label">はじめてお問い合わせの方</span></div>
+  <div class="section">
+    <div class="question">
+      <label class="required">本社所在地 郵便番号</label>
+      <div class="help-text">例：604-8176（ハイフン付き）</div>
+      <input type="text" placeholder="000-0000">
+    </div>
+    <div class="question">
+      <label class="required">本社所在地 住所</label>
+      <div class="help-text">都道府県名からご記入ください。</div>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>本社所在地 住所（ヨミ）</label>
+      <div class="help-text">ひらがなでご入力ください。</div>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">法人 電話番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>法人 FAX番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">法人 メールアドレス</label>
+      <input type="email">
+    </div>
+  </div>
+
+  <!-- ========== ページ6: 塾（本部）所在地（新規のみ） ========== -->
+  <div class="page-header">ページ 6: 塾（本部）所在地 <span class="new-only-label">はじめてお問い合わせの方</span></div>
+  <div class="section">
+    <div class="help-text" style="margin-bottom:16px;">本社所在地と塾の所在地が異なる場合のみご記入ください。同じ場合は空欄で構いません。</div>
+    <div class="question">
+      <label>塾（本部）所在地 郵便番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>塾（本部）所在地 住所</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>塾（本部）所在地 住所（ヨミ）</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>塾（本部）電話番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>塾（本部）FAX番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>塾（本部）メールアドレス</label>
+      <input type="email">
+    </div>
+  </div>
+
+  <!-- ========== ページ7: 窓口ご担当者情報（新規のみ） ========== -->
+  <div class="page-header">ページ 7: 窓口ご担当者情報 <span class="new-only-label">はじめてお問い合わせの方</span></div>
+  <div class="section">
+    <div class="question">
+      <label class="required">窓口ご担当者様 性別</label>
+      <div class="radio-group">
+        <label><input type="radio" name="gender"> 男</label>
+        <label><input type="radio" name="gender"> 女</label>
+      </div>
+    </div>
+    <div class="question">
+      <label>窓口ご担当者名</label>
+      <div class="help-text">代表者と同じ場合も改めてご記入ください。</div>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>窓口ご担当者名（ヨミ）</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>窓口ご担当者 役職</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>窓口ご担当者 役職（ヨミ）</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">窓口ご担当者 電話番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">窓口ご担当者 メールアドレス</label>
+      <input type="email">
+    </div>
+  </div>
+
+  <!-- ========== ページ8: 請求書情報（新規のみ） ========== -->
+  <div class="page-header">ページ 8: 請求書情報 <span class="new-only-label">はじめてお問い合わせの方</span></div>
+  <div class="section">
+    <div class="help-text" style="margin-bottom:16px;">請求書の送付先をお選びください。</div>
+    <div class="question">
+      <label class="required">請求書送付先</label>
+      <div class="help-text">請求書をお送りする住所をお選びください。</div>
+      <div class="radio-group">
+        <label><input type="radio" name="invoice_dest"> 本社所在地に送付</label>
+        <label><input type="radio" name="invoice_dest"> 塾（本部）所在地に送付</label>
+        <label><input type="radio" name="invoice_dest"> その他（下記に記入）</label>
+      </div>
+    </div>
+    <div class="question">
+      <label class="required">請求書宛名（会社名）</label>
+      <div class="help-text">例：株式会社学進館、個別指導学進館 など</div>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">請求書宛名（ヨミ）</label>
+      <input type="text">
+    </div>
+  </div>
+  <div class="section" style="border-left: 4px solid #bdbdbd;">
+    <div class="help-text" style="margin-bottom:16px; color:#9e9e9e; font-weight:600;">「その他」を選択された場合のみご記入ください</div>
+    <div class="question">
+      <label>請求書送付先名</label>
+      <div class="help-text">送付先の名称。例：○○事務所</div>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>請求書送付先名（ヨミ）</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>請求書送付先 郵便番号</label>
+      <div class="help-text">例：000-0000</div>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>請求書送付先 住所</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>請求書送付先 電話番号</label>
+      <input type="text">
+    </div>
+  </div>
+
+  <!-- ========== ページ9: 経理ご担当者情報（新規のみ） ========== -->
+  <div class="page-header">ページ 9: 経理ご担当者情報 <span class="new-only-label">はじめてお問い合わせの方</span></div>
+  <div class="section">
+    <div class="help-text" style="margin-bottom:16px;">経理に関するご連絡先をご入力ください（任意）。</div>
+    <div class="question">
+      <label>経理ご担当者名</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>経理ご担当者名（ヨミ）</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>経理ご担当者 役職</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>経理ご担当者 役職（ヨミ）</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>経理ご担当者 電話番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>経理ご担当者 メールアドレス</label>
+      <input type="email">
+    </div>
+  </div>
+
+  <!-- ========== 【体験ルート】========== -->
+  <div style="background:#fff3e0; border-radius:8px; padding:12px 24px; margin-top:24px; border-left:4px solid #ff9800; font-weight:600; color:#e65100;">体験ルート（簡易入力）</div>
+
+  <div class="page-header" style="border-color:#ffe0b2; background:#fff8e1;">体験: 塾・教室情報</div>
+  <div class="section">
+    <div class="question">
+      <label class="required">塾名</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">塾名（ヨミ）</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">会社（法人）or 個人事業主</label>
+      <div class="radio-group">
+        <label><input type="radio" name="corp_t"> 会社（法人）</label>
+        <label><input type="radio" name="corp_t"> 個人事業主</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-header" style="border-color:#ffe0b2; background:#fff8e1;">体験: 代表者情報</div>
+  <div class="section">
+    <div class="question">
+      <label class="required">代表者名</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">代表者名（ヨミ）</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">代表者 役職</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>代表者 役職（ヨミ）</label>
+      <input type="text">
+    </div>
+  </div>
+
+  <div class="page-header" style="border-color:#ffe0b2; background:#fff8e1;">体験: 本社所在地</div>
+  <div class="section">
+    <div class="question">
+      <label class="required">本社所在地 郵便番号</label>
+      <input type="text" placeholder="000-0000">
+    </div>
+    <div class="question">
+      <label class="required">本社所在地 住所</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>本社所在地 住所（ヨミ）</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">法人 電話番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>法人 FAX番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label class="required">法人 メールアドレス</label>
+      <input type="email">
+    </div>
+  </div>
+  <div class="skip-notice">
+    <strong>→「申込コンテンツ・教材」へジャンプ</strong>（塾本部～経理はスキップ）
+  </div>
+
+  <!-- ========== コンテンツ選択（全員共通） ========== -->
+  <div style="background:#ede7f6; border-radius:8px; padding:12px 24px; margin-top:24px; border-left:4px solid #673ab7; font-weight:600; color:#4527a0;">全ルート共通</div>
+
+  <!-- ========== 申込コンテンツ・教材（全員共通） ========== -->
+  <div class="page-header">ページ 10: 申込コンテンツ・教材 <span style="color:#673ab7; font-size:12px;">※全員共通</span></div>
+
+  <!-- eduplus+ -->
+  <div class="section">
+    <div class="question">
+      <label>eduplus+（エデュプラス）教科書準拠映像教材【小・中・高】</label>
+      <div class="radio-group">
+        <label><input type="radio" name="eduplus"> 申込（パックを下記で選択）</label>
+        <label><input type="radio" name="eduplus"> 体験</label>
+        <label><input type="radio" name="eduplus"> 希望しない</label>
+      </div>
+    </div>
+    <div style="border-top: 1px solid #e0e0e0; margin-top: 16px; padding-top: 16px;">
+    <div class="question">
+      <label>eduplus+ パック選択（申込希望の方）</label>
+      <div class="help-text">申込を希望される方はパックをお選びください。</div>
+      <div class="radio-group">
+        <label style="background:#fff8e1; padding:8px; border-radius:4px;"><input type="radio" name="eduplus_pack"> <strong>フルパック</strong> <span class="badge-new">おススメ</span></label>
+        <label><input type="radio" name="eduplus_pack"> 小学生パック</label>
+        <label><input type="radio" name="eduplus_pack"> 高校受験パック</label>
+        <label><input type="radio" name="eduplus_pack"> 高校生パック</label>
+        <label><input type="radio" name="eduplus_pack"> 英検対策パック</label>
+        <label><input type="radio" name="eduplus_pack"> 講習パック</label>
+      </div>
+    </div>
+    </div>
+  </div>
+
+  <!-- BUNRI VICTORY -->
+  <div class="section">
+    <div class="question">
+      <label>BUNRI VICTORY（文理ヴィクトリー）</label>
+      <div class="checkbox-group">
+        <label><input type="checkbox"> BUNRI VICTORY スタンダードコース</label>
+        <label><input type="checkbox"> BUNRI VICTORY 文理スクールコース（おまかせコース）</label>
+        <label><input type="checkbox"> BUNRI VICTORY 難関大・医学部受験コース</label>
+        <label><input type="checkbox"> BUNRI VICTORY 体験・詳細</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- カルチャーキッズ -->
+  <div class="section">
+    <div class="question">
+      <label>カルチャーキッズ</label>
+      <div class="checkbox-group">
+        <label><input type="checkbox"> マインクラフトコース</label>
+        <label><input type="checkbox"> ゲームクリエイターズコース</label>
+        <label><input type="checkbox"> そろばん教室</label>
+        <label><input type="checkbox"> 美文字キッズ教室</label>
+        <label><input type="checkbox"> 習字の筆っこ</label>
+        <label><input type="checkbox"> 算数・国語・英語教室</label>
+        <label><input type="checkbox"> 100万人の速読</label>
+        <label><input type="checkbox"> 思考力教材</label>
+        <label><input type="checkbox"> 幼児教育・右脳開発教材</label>
+        <label><input type="checkbox"> スマイル将棋</label>
+        <label><input type="checkbox"> 全国学力向上テスト</label>
+        <label><input type="checkbox"> 100万人の速読（単独契約）</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 協会入会確認（分岐） -->
+  <div class="page-header">協会入会確認</div>
+  <div class="section">
+    <div class="question">
+      <label class="required">対象コンテンツの選択確認</label>
+      <div class="help-text">以下のコンテンツを選択された場合、一般社団法人 ちいさな成功体験推進協会への入会が必須です。
+
+【対象コンテンツ】
+・マインクラフトコース
+・美文字キッズ教室
+・習字の筆っこ
+・算数・国語・英語教室
+
+上記のいずれかを選択されましたか？</div>
+      <div class="radio-group">
+        <label><input type="radio" name="assoc_check"> はい（協会入会が必要なコンテンツを選択した）→ 協会入会申込へ</label>
+        <label><input type="radio" name="assoc_check"> いいえ（対象コンテンツは選択していない）→ 送信へ</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 協会入会の注意書き（「はい」の方のみ） -->
+  <div style="background:#fff3e0; border-radius:8px; padding:12px 24px; margin-top:24px; border-left:4px solid #ff9800; font-weight:600; color:#e65100;">「はい」を選択した方のみ以下が表示されます</div>
+
+  <div class="notice-box">
+    <h3>一般社団法人 ちいさな成功体験推進協会 への入会について</h3>
+    <p>以下のコンテンツをお申込みの場合、一般社団法人 ちいさな成功体験推進協会への入会が<strong>必須</strong>となります。
+対象コンテンツを選択された時点で、協会への入会申込も同時に行われます。</p>
+    <br>
+    <p><strong>【対象コンテンツ】</strong></p>
+    <ul>
+      <li>マインクラフトコース</li>
+      <li>美文字キッズ教室</li>
+      <li>習字の筆っこ</li>
+      <li>算数・国語・英語教室</li>
+    </ul>
+    <br>
+    <p><strong>【協会費用】</strong></p>
+    <ul>
+      <li>入会金: 10,000円（税別）</li>
+      <li>月会費: 1,000円/月（税別）</li>
+      <li>※2教場目以降は1教場につき月会費が1,000円追加</li>
+    </ul>
+    <br>
+    <p style="color:#d32f2f;">※入会規定により、1年以上教育事業に携わっていること又は理事からの推薦が必要になります。</p>
+  </div>
+
+  <!-- 協会 入会申込情報 -->
+  <div class="section-header">
+    <h2>協会 入会申込情報</h2>
+    <p>対象コンテンツを選択された方はご記入ください。</p>
+  </div>
+  <div class="section">
+    <div class="question">
+      <label>会員種別</label>
+      <div class="radio-group">
+        <label><input type="radio" name="member_type"> 一般会員</label>
+        <label><input type="radio" name="member_type"> 賛助会員</label>
+      </div>
+    </div>
+    <div class="question">
+      <label>【協会】社名</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【協会】社名（フリガナ）</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【協会】所在地 郵便番号</label>
+      <div class="help-text">例：000-0000</div>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【協会】所在地</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【協会】所在地（フリガナ）</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【協会】電話番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【協会】FAX番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【協会】ご利用教場名</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【協会】教場メールアドレス</label>
+      <input type="email">
+    </div>
+    <div class="question">
+      <label>【協会】HPアドレス</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【協会】責任者名</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【協会】責任者名（フリガナ）</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【協会】責任者 役職</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【協会】代表者略歴</label>
+      <div class="help-text">教育事業の経歴を年月と合わせてご記入ください。
+例：
+2015年4月 ○○学習塾 開業
+2018年10月 △△教室 開設</div>
+      <textarea></textarea>
+    </div>
+    <div class="question">
+      <label>【協会】推薦理事名</label>
+      <div class="help-text">理事からの推薦がある場合はご記入ください。</div>
+      <input type="text">
+    </div>
+  </div>
+
+  <!-- 教室登録申請 -->
+  <div class="section-header">
+    <h2>教室登録申請</h2>
+    <p>協会への入会に伴い、教室の登録申請が必要です。</p>
+  </div>
+  <div class="section">
+    <div class="question">
+      <label>【検定】教室所在地 郵便番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【検定】教室所在地</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【検定】電話番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【検定】FAX番号</label>
+      <input type="text">
+    </div>
+    <div class="question">
+      <label>【検定】eメール</label>
+      <input type="email">
+    </div>
+    <div class="question">
+      <label>【検定】教室名</label>
+      <input type="text">
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="question">
+      <label>申込コンテンツに関する備考</label>
+      <div class="help-text">ご不明点やご要望があればご記入ください。</div>
+      <textarea></textarea>
+    </div>
+  </div>
+
+
+  <!-- 送信ボタン -->
+  <div class="submit-area">
+    <button class="submit-btn">送信</button>
+  </div>
+
+</div>
+</body>
+</html>
