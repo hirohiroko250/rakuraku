@@ -253,7 +253,44 @@ async function handleTelegramCallback(data, query) {
     return;
   }
 
-  if (action === 'approve') {
+  if (action === 'link') {
+    // 紐づけ: link_ROWNUM_EXISTINGROW
+    const parts = data.split('_');
+    const newRowNum = parts[1];
+    const existingRow = parts[2];
+    const pendingData = pendingApprovals.get(newRowNum);
+
+    if (!pendingData) {
+      await telegramAPI('answerCallbackQuery', {
+        callback_query_id: query.id,
+        text: '既に処理済みです',
+      });
+      return;
+    }
+
+    await telegramAPI('answerCallbackQuery', {
+      callback_query_id: query.id,
+      text: `行${existingRow}に紐づけます`,
+    });
+    pendingApprovals.delete(newRowNum);
+
+    // スプレッドシートの紐づけ処理
+    await updateSheetCell(SHEET_RAKURAKU, `A${newRowNum}`, `紐づけ済み（行${existingRow}）`);
+
+    // 全件一覧の既存行にコンテンツ申込情報を追記
+    const candidate = (pendingData.candidates || []).find(c => String(c.row) === existingRow);
+    const existingName = candidate ? candidate.existingName : '行' + existingRow;
+
+    await sendTelegram(
+      `🔗 <b>紐づけ完了</b>\n\n` +
+      `新規: ${pendingData.data.jukuName}\n` +
+      `↓ 紐づけ先\n` +
+      `既存: ${existingName}（全件一覧 行${existingRow}）\n\n` +
+      `※既存データにコンテンツ申込情報を反映してください。\n` +
+      `※らくらくへの新規登録はスキップしました。`
+    );
+    return;
+  } else if (action === 'approve') {
     await telegramAPI('answerCallbackQuery', {
       callback_query_id: query.id,
       text: '承認しました。登録を開始します。',
@@ -743,13 +780,16 @@ async function handleWebhook(body) {
     const dupResult = await checkDuplicate(data);
 
     if (dupResult.found) {
-      // 類似データあり → Telegram通知して確認
+      // 類似データあり → Telegram通知して候補から選択
       let msg = `🔍 <b>類似データ検出: ${data.jukuName}</b>\n\n`;
-      msg += `以下の既存データと一致する可能性があります。\n\n`;
+      msg += `以下の既存データと一致する可能性があります。\n`;
+      msg += `紐づける既存データを選択するか、新規登録してください。\n\n`;
 
-      for (const match of dupResult.matches.slice(0, 5)) {
-        msg += `<b>行${match.row}: ${match.existingName}</b>`;
-        if (match.existingTel) msg += ` (TEL: ${match.existingTel})`;
+      const candidates = dupResult.matches.slice(0, 5);
+      for (let c = 0; c < candidates.length; c++) {
+        const match = candidates[c];
+        msg += `<b>【${c + 1}】${match.existingName}</b>`;
+        if (match.existingTel) msg += ` TEL:${match.existingTel}`;
         if (match.status) msg += ` [${match.status}]`;
         msg += `\n`;
         for (const f of match.matchedFields) {
@@ -759,22 +799,23 @@ async function handleWebhook(body) {
       }
 
       if (dupResult.matches.length > 5) {
-        msg += `...他 ${dupResult.matches.length - 5} 件\n\n`;
+        msg += `...他 ${dupResult.matches.length - 5} 件\n`;
       }
 
-      msg += `新規登録しますか？それとも既存データの更新ですか？`;
-
       await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '重複確認待ち');
-      pendingApprovals.set(String(rowNum), { data, rowNum, truncated: null });
+      pendingApprovals.set(String(rowNum), { data, rowNum, truncated: null, candidates });
 
-      await sendTelegram(msg, {
-        inline_keyboard: [
-          [
-            { text: '✅ 新規登録する', callback_data: `approve_${rowNum}` },
-            { text: '❌ 登録しない', callback_data: `reject_${rowNum}` },
-          ]
-        ]
-      });
+      // 各候補の紐づけボタン + 新規登録 + 中止
+      const buttons = candidates.map((match, idx) => ([{
+        text: `🔗 【${idx + 1}】${match.existingName.substring(0, 15)}に紐づけ`,
+        callback_data: `link_${rowNum}_${match.row}`,
+      }]));
+      buttons.push([
+        { text: '🆕 新規登録する', callback_data: `approve_${rowNum}` },
+        { text: '❌ 登録しない', callback_data: `reject_${rowNum}` },
+      ]);
+
+      await sendTelegram(msg, { inline_keyboard: buttons });
       return; // 承認待ち
     }
 
