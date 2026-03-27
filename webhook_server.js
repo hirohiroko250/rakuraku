@@ -1,0 +1,687 @@
+/**
+ * 名大SKY らくらく自動登録 Webhookサーバー
+ *
+ * フロー:
+ * 1. GAS(form_handler.gs) がフォーム送信時にWebhookを呼び出す
+ * 2. スプレッドシートから「要登録」データを取得
+ * 3. 文字数制限チェック → 超過時はTelegramで確認
+ * 4. 承認後、CSV生成→ZIP→らくらくアップロード
+ * 5. スプレッドシートのステータス更新
+ */
+
+const http = require('http');
+const https = require('https');
+const fs = require('fs');
+const path = require('path');
+const puppeteer = require('puppeteer');
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// ========== 設定 ==========
+const PORT = 3456;
+const TELEGRAM_TOKEN = '8747647853:AAGdZh8StRFPie6Q9fUsLCecojSCqhMgpho';
+const TELEGRAM_CHAT_ID = '-5016632212';
+
+const RAKURAKU_LOGIN = 'https://www.anyschool.jp/rakuraku_eduplus/k/menu.aspx';
+const RAKURAKU_UPLOAD_URL = 'https://www.anyschool.jp/rakuraku_eduplus/k/file_upload.aspx?mode=3';
+const RAKURAKU_USER_LIST = 'https://www.anyschool.jp/rakuraku_eduplus/k/user_list.aspx';
+const RAKURAKU_ID = process.env.RAKURAKU_ID || 'arima';
+const RAKURAKU_PW = process.env.RAKURAKU_PW || 'b87w';
+
+const SPREADSHEET_ID = '1QPkrGT_cNe49ugEfSZ_oc5PWOXSqD8JNSBw6uM6jIXM';
+const SHEET_RAKURAKU = 'らくらく登録用';
+const SHEET_ALL = '全件一覧';
+
+// clasp認証情報
+const clasprc = JSON.parse(fs.readFileSync(path.join(require('os').homedir(), '.clasprc.json'), 'utf8'));
+const OAUTH_CLIENT_ID = clasprc.tokens.default.client_id;
+const OAUTH_CLIENT_SECRET = clasprc.tokens.default.client_secret;
+const OAUTH_REFRESH_TOKEN = clasprc.tokens.default.refresh_token;
+
+// 文字数制限（size属性ベース）
+const FIELD_LIMITS = {
+  '塾名': 20,
+  '塾名（ヨミ）': 20,
+  '代表者名': 20,
+  '代表者名（ヨミ）': 20,
+  '請求書宛名（会社名）': 20,
+  '請求書宛名（ヨミ）': 20,
+  '本社所在地 住所': 60,
+  '法人 電話番号': 20,
+  '窓口ご担当者名': 20,
+  '窓口ご担当者 メールアドレス': 20,
+  '法人 メールアドレス': 20,
+};
+
+// 承認待ちキュー
+const pendingApprovals = new Map();
+let telegramOffset = 0;
+
+// ========== Google Sheets アクセス（CSV Export + API） ==========
+async function getAccessToken() {
+  return new Promise((resolve, reject) => {
+    const postData = `client_id=${encodeURIComponent(OAUTH_CLIENT_ID)}&client_secret=${encodeURIComponent(OAUTH_CLIENT_SECRET)}&refresh_token=${encodeURIComponent(OAUTH_REFRESH_TOKEN)}&grant_type=refresh_token`;
+    const req = https.request({
+      hostname: 'oauth2.googleapis.com',
+      path: '/token',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    }, res => {
+      let data = '';
+      res.on('data', c => data += c);
+      res.on('end', () => {
+        try { resolve(JSON.parse(data).access_token); }
+        catch (e) { reject(new Error('トークン取得失敗')); }
+      });
+    });
+    req.on('error', reject);
+    req.write(postData);
+    req.end();
+  });
+}
+
+// シートGIDキャッシュ
+let sheetGidCache = null;
+
+async function getSheetGids() {
+  if (sheetGidCache) return sheetGidCache;
+  sheetGidCache = {
+    '全件一覧': 0,
+    'らくらく登録用': 717554692,
+    'eduplus+': 1861387178,
+    'BUNRI VICTORY': 1855337874,
+    'マインクラフトコース': 155329468,
+    'ゲームクリエイターズコース': 726702925,
+    'そろばん教室': 604512165,
+    '美文字キッズ教室': 1719168506,
+    '習字の筆っこ': 1765773110,
+    '算数・国語・英語教室': 1850703280,
+    '100万人の速読': 404729677,
+    '思考力教材': 528322018,
+    '幼児教育・右脳開発教材': 1294202822,
+    'スマイル将棋': 788084947,
+    '全国学力向上テスト': 2039531315,
+    '100万人の速読（単独）': 471332232,
+    '協会入会': 304176318,
+  };
+  return sheetGidCache;
+}
+
+async function getSheetData(sheetName) {
+  const gids = await getSheetGids();
+  const gid = gids[sheetName] !== undefined ? gids[sheetName] : 0;
+  const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/export?format=csv&gid=${gid}`;
+
+  return new Promise((resolve, reject) => {
+    function fetchUrl(targetUrl, redirectCount) {
+      if (redirectCount > 5) { reject(new Error('リダイレクト過多')); return; }
+      const mod = targetUrl.startsWith('https') ? https : http;
+      mod.get(targetUrl, res => {
+        if (res.statusCode === 302 || res.statusCode === 307) {
+          fetchUrl(res.headers.location, redirectCount + 1);
+        } else if (res.statusCode === 200) {
+          let data = '';
+          res.on('data', c => data += c);
+          res.on('end', () => resolve(parseCSV(data)));
+        } else {
+          let data = '';
+          res.on('data', c => data += c);
+          res.on('end', () => reject(new Error('HTTP ' + res.statusCode + ': ' + data.substring(0, 200))));
+        }
+      }).on('error', reject);
+    }
+    fetchUrl(url, 0);
+  });
+}
+
+function parseCSV(csvText) {
+  return csvText.split('\n').map(line => {
+    const cells = [];
+    let current = '';
+    let inQuote = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '"') { inQuote = !inQuote; }
+      else if (c === ',' && !inQuote) { cells.push(current); current = ''; }
+      else { current += c; }
+    }
+    cells.push(current.replace(/\r$/, ''));
+    return cells;
+  }).filter(row => row.some(cell => cell));
+}
+
+async function updateSheetCell(sheetName, cell, value) {
+  // Sheets APIが使えないため、Apps Script Web App経由で更新
+  // フォールバック: ログに記録のみ
+  console.log(`  [シート更新] ${sheetName}!${cell} = "${value}"`);
+
+  // GAS Web App URLが設定されている場合はそちらを使用
+  if (GAS_WEBAPP_URL) {
+    try {
+      return new Promise((resolve, reject) => {
+        const body = JSON.stringify({ action: 'update', sheet: sheetName, cell, value });
+        const url = new URL(GAS_WEBAPP_URL);
+
+        function doPost(targetUrl) {
+          const u = new URL(targetUrl);
+          const req = https.request({
+            hostname: u.hostname,
+            path: u.pathname + u.search,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+          }, res => {
+            if (res.statusCode === 302 || res.statusCode === 301) {
+              doPost(res.headers.location);
+              return;
+            }
+            let data = '';
+            res.on('data', c => data += c);
+            res.on('end', () => resolve(data));
+          });
+          req.on('error', reject);
+          req.write(body);
+          req.end();
+        }
+        doPost(GAS_WEBAPP_URL);
+      });
+    } catch (e) {
+      console.log('  [シート更新失敗] ' + e.message);
+    }
+  }
+}
+
+// GAS Web App URL
+let GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxWEmxgFWOFlkIreNXFKWIGpAXeLIcpyDDTPbv3BrUWwlIY0zNtpYZDSQ7fq8VVhKxI/exec';
+
+// ========== Telegram API ==========
+function telegramAPI(method, params) {
+  return new Promise((resolve, reject) => {
+    const data = JSON.stringify(params);
+    const options = {
+      hostname: 'api.telegram.org',
+      path: `/bot${TELEGRAM_TOKEN}/${method}`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    };
+    const req = https.request(options, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve(JSON.parse(Buffer.concat(chunks).toString())));
+    });
+    req.on('error', reject);
+    req.write(data);
+    req.end();
+  });
+}
+
+async function sendTelegram(text, replyMarkup) {
+  const params = {
+    chat_id: TELEGRAM_CHAT_ID,
+    text,
+    parse_mode: 'HTML',
+  };
+  if (replyMarkup) params.reply_markup = replyMarkup;
+  return telegramAPI('sendMessage', params);
+}
+
+async function pollTelegramUpdates() {
+  const res = await telegramAPI('getUpdates', {
+    offset: telegramOffset,
+    timeout: 1,
+  });
+  if (res.ok && res.result.length > 0) {
+    for (const update of res.result) {
+      telegramOffset = update.update_id + 1;
+      if (update.callback_query) {
+        const data = update.callback_query.data;
+        handleTelegramCallback(data, update.callback_query);
+      }
+    }
+  }
+}
+
+async function handleTelegramCallback(data, query) {
+  // data形式: "approve_ROWNUM" or "reject_ROWNUM"
+  const [action, rowNum] = data.split('_');
+  const pending = pendingApprovals.get(rowNum);
+
+  if (!pending) {
+    await telegramAPI('answerCallbackQuery', {
+      callback_query_id: query.id,
+      text: '既に処理済みです',
+    });
+    return;
+  }
+
+  if (action === 'approve') {
+    await telegramAPI('answerCallbackQuery', {
+      callback_query_id: query.id,
+      text: '承認しました。登録を開始します。',
+    });
+    pendingApprovals.delete(rowNum);
+    await processRegistration(pending.data, pending.rowNum, pending.truncated);
+  } else if (action === 'reject') {
+    await telegramAPI('answerCallbackQuery', {
+      callback_query_id: query.id,
+      text: '却下しました。',
+    });
+    pendingApprovals.delete(rowNum);
+    await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '却下');
+    await sendTelegram(`❌ ${pending.data.jukuName} の登録を却下しました。`);
+  }
+}
+
+// ========== 文字数チェック ==========
+function checkFieldLimits(formData) {
+  const issues = [];
+  const truncated = {};
+
+  for (const [fieldName, limit] of Object.entries(FIELD_LIMITS)) {
+    const value = formData[fieldName] || '';
+    if (value.length > limit) {
+      const shortened = value.substring(0, limit);
+      issues.push({
+        field: fieldName,
+        original: value,
+        limit,
+        shortened,
+      });
+      truncated[fieldName] = shortened;
+    }
+  }
+
+  return { issues, truncated };
+}
+
+// ========== CSV/ZIP生成 ==========
+function toStudentCode(familyCode) {
+  const n = parseInt(familyCode);
+  return String(Math.floor(n / 100000) * 10000 + n % 10000);
+}
+
+function generateCSV(data, familyCode) {
+  const studentCode = toStudentCode(familyCode);
+  const password = studentCode.slice(-4);
+
+  // テンプレートヘッダーを使用
+  const templatePath = 'Y:/_★20170701作業用/【外販】/ユーザー基本情報/ユーザー基本情報.csv';
+  const template = fs.readFileSync(templatePath);
+  const nlPos = template.indexOf(0x0A);
+  const header = template.slice(0, nlPos + 1); // CRLFまで
+
+  const memberType = (data.applicationType === 'お申込') ? 'WEB' : 'TEL';
+  const today = new Date();
+  const entryDate = `${today.getFullYear()}/${today.getMonth() + 1}/${today.getDate()}`;
+
+  const row = [
+    familyCode, studentCode,
+    data.jukuNameKana || '', data.jukuName || '',
+    '', data.gender || '男',
+    data.representativeName || '', data.invoiceNameKana || '',
+    data.representativeNameKana || '', '',
+    '小', '1', '2000/1/1', '', '',
+    data.skyTantou || '', data.invoiceName || '', data.agent || '',
+    data.postalCode || '', data.address || '',
+    data.tel || '', data.fax || '',
+    data.emergencyTel || '', data.contactEmail || '',
+    data.corpEmail || '', '',
+    password, '',
+    memberType, '', entryDate, '生徒'
+  ].join(',');
+
+  // Shift_JISでデータ行を作成
+  const tmpDataPath = path.resolve(__dirname, 'tmp_csv_data.txt');
+  fs.writeFileSync(tmpDataPath, row, 'utf8');
+  const { execSync } = require('child_process');
+  execSync(`powershell -Command "Get-Content '${tmpDataPath}' -Encoding UTF8 | Out-File -Encoding Default -NoNewline '${tmpDataPath}.sjis'"`, { stdio: 'pipe' });
+  const dataBytes = fs.readFileSync(tmpDataPath + '.sjis');
+  const crlf = Buffer.from([0x0D, 0x0A]);
+
+  const csv = Buffer.concat([header, dataBytes, crlf]);
+
+  // ユーザー基本情報.csvとして保存
+  const csvPath = path.resolve(__dirname, 'ユーザー基本情報.csv');
+  fs.writeFileSync(csvPath, csv);
+
+  // ZIP化
+  const zipPath = path.resolve(__dirname, 'rakuraku_upload.zip');
+  try { fs.unlinkSync(zipPath); } catch (e) {}
+  execSync(`powershell -Command "Compress-Archive -Path '${csvPath}' -DestinationPath '${zipPath}' -Force"`, { stdio: 'pipe' });
+
+  // 一時ファイル削除
+  try { fs.unlinkSync(tmpDataPath); fs.unlinkSync(tmpDataPath + '.sjis'); fs.unlinkSync(csvPath); } catch (e) {}
+
+  return { zipPath, studentCode, password, memberType, entryDate };
+}
+
+// ========== らくらくアップロード ==========
+async function uploadToRakuraku(zipPath) {
+  const browser = await puppeteer.launch({
+    headless: true,
+    executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  });
+
+  const page = await browser.newPage();
+
+  try {
+    // ログイン
+    await page.goto(RAKURAKU_LOGIN, { waitUntil: 'networkidle2', timeout: 30000 });
+    await page.type('input[type="text"]', RAKURAKU_ID);
+    await page.type('input[type="password"]', RAKURAKU_PW);
+    await page.click('input[type="image"], input[type="submit"]');
+    await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 30000 });
+
+    // ダイアログ自動承認
+    page.on('dialog', async dialog => await dialog.accept());
+
+    // アップロードページへ
+    await page.goto(RAKURAKU_UPLOAD_URL, { waitUntil: 'networkidle2', timeout: 30000 });
+    await wait(2000);
+
+    // ファイル選択
+    const fileInput = await page.$('input[type="file"][name="idfile"]');
+    await fileInput.uploadFile(zipPath);
+    await wait(1000);
+
+    // アップロード
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 30000 }).catch(() => {}),
+      page.evaluate(() => __doPostBack('btnConfirm', '')),
+    ]);
+    await wait(5000);
+
+    // 結果確認
+    const resultText = await page.evaluate(() => document.body.innerText);
+    const success = resultText.includes('件登録しました');
+
+    await browser.close();
+    return { success, result: resultText.substring(0, 300) };
+  } catch (err) {
+    await browser.close();
+    return { success: false, result: 'エラー: ' + err.message };
+  }
+}
+
+// ========== 最大家族コード取得 ==========
+async function getMaxFamilyCode() {
+  const data = await getSheetData(SHEET_ALL);
+  // ヘッダーを除く全行からタイムスタンプの数を数える
+  // らくらく登録用シートから最後の家族コードを取得
+  const rakuData = await getSheetData(SHEET_RAKURAKU);
+  let maxCode = 103523; // 基準値
+  for (const row of rakuData) {
+    if (row[0]) {
+      const code = parseInt(row[0]);
+      if (code > maxCode) maxCode = code;
+    }
+  }
+  return maxCode;
+}
+
+// ========== 登録処理 ==========
+async function processRegistration(data, rowNum, truncatedFields) {
+  try {
+    await sendTelegram(`⏳ ${data.jukuName} のらくらく登録を開始します...`);
+    await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '登録中');
+
+    // 文字数超過があれば短縮版を適用
+    if (truncatedFields) {
+      for (const [field, value] of Object.entries(truncatedFields)) {
+        data[field] = value;
+      }
+    }
+
+    // 家族コード採番
+    const maxCode = await getMaxFamilyCode();
+    const familyCode = String(maxCode + 1);
+    const studentCode = toStudentCode(familyCode);
+
+    // CSV/ZIP生成
+    const { zipPath, password, memberType, entryDate } = generateCSV(data, familyCode);
+
+    // らくらくアップロード
+    const result = await uploadToRakuraku(zipPath);
+
+    if (result.success) {
+      await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '登録完了');
+      // 家族コードを記録（C列）
+      await updateSheetCell(SHEET_RAKURAKU, `C${rowNum}`, familyCode);
+
+      await sendTelegram(
+        `✅ <b>らくらく登録完了</b>\n\n` +
+        `塾名: ${data.jukuName}\n` +
+        `家族コード: ${familyCode}\n` +
+        `生徒コード: ${studentCode}\n` +
+        `パスワード: ${password}\n` +
+        `会員種別: ${memberType}\n` +
+        `入会日: ${entryDate}`
+      );
+    } else {
+      await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '登録失敗');
+      await sendTelegram(
+        `❌ <b>らくらく登録失敗</b>\n\n` +
+        `塾名: ${data.jukuName}\n` +
+        `結果: ${result.result}`
+      );
+    }
+  } catch (err) {
+    await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '登録エラー');
+    await sendTelegram(`❌ エラー: ${data.jukuName}\n${err.message}`);
+  }
+}
+
+// ========== Webhook処理 ==========
+async function handleWebhook(body) {
+  console.log('Webhook受信:', JSON.stringify(body).substring(0, 200));
+
+  // スプレッドシートから「要登録」のデータを取得
+  const rows = await getSheetData(SHEET_RAKURAKU);
+  if (rows.length <= 1) return; // ヘッダーのみ
+
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i];
+    const status = row[0] || '';
+    if (status !== '要登録') continue;
+
+    const rowNum = i + 1;
+    const data = {
+      jukuName: row[3] || '',
+      jukuNameKana: row[2] || '',
+      gender: row[4] || '男',
+      representativeName: row[5] || '',
+      invoiceNameKana: row[6] || '',
+      representativeNameKana: row[7] || '',
+      skyTantou: row[11] || '',
+      invoiceName: row[12] || '',
+      agent: row[13] || '',
+      postalCode: row[14] || '',
+      address: row[15] || '',
+      tel: row[16] || '',
+      fax: row[17] || '',
+      emergencyTel: row[18] || '',
+      contactEmail: row[19] || '',
+      corpEmail: row[20] || '',
+      applicationType: row[21] || 'WEB',
+    };
+
+    // 文字数チェック
+    const formDataForCheck = {
+      '塾名': data.jukuName,
+      '塾名（ヨミ）': data.jukuNameKana,
+      '代表者名': data.representativeName,
+      '代表者名（ヨミ）': data.representativeNameKana,
+      '請求書宛名（会社名）': data.invoiceName,
+      '請求書宛名（ヨミ）': data.invoiceNameKana,
+      '本社所在地 住所': data.address,
+      '法人 電話番号': data.tel,
+      '窓口ご担当者 メールアドレス': data.contactEmail,
+      '法人 メールアドレス': data.corpEmail,
+    };
+
+    const { issues, truncated } = checkFieldLimits(formDataForCheck);
+
+    if (issues.length > 0) {
+      // 文字数超過あり → Telegram確認
+      let msg = `⚠️ <b>文字数超過: ${data.jukuName}</b>\n\n`;
+      msg += `以下の項目が文字数制限を超えています。短縮して登録しますか？\n\n`;
+      for (const issue of issues) {
+        msg += `<b>${issue.field}</b> (${issue.limit}文字制限)\n`;
+        msg += `元: ${issue.original}\n`;
+        msg += `短縮: ${issue.shortened}\n\n`;
+      }
+
+      await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '承認待ち');
+      pendingApprovals.set(String(rowNum), { data, rowNum, truncated });
+
+      await sendTelegram(msg, {
+        inline_keyboard: [
+          [
+            { text: '✅ 承認（短縮して登録）', callback_data: `approve_${rowNum}` },
+            { text: '❌ 却下', callback_data: `reject_${rowNum}` },
+          ]
+        ]
+      });
+    } else {
+      // 文字数OK → そのまま登録
+      await processRegistration(data, rowNum, null);
+    }
+  }
+}
+
+// ========== メイン ==========
+async function main() {
+  console.log('=== 名大SKY らくらく自動登録サーバー ===');
+  console.log('');
+
+  // Telegram接続テスト
+  const me = await telegramAPI('getMe', {});
+  if (me.ok) {
+    console.log('Telegram Bot: @' + me.result.username);
+  } else {
+    console.error('Telegram接続失敗');
+    process.exit(1);
+  }
+
+  console.log('スプレッドシートID: ' + SPREADSHEET_ID);
+  console.log('ポーリング間隔: 30秒');
+  console.log('');
+
+  await sendTelegram('🟢 らくらく自動登録サーバーが起動しました。\nスプレッドシートを30秒ごとに監視します。');
+
+  // スプレッドシートポーリング（30秒間隔）
+  let processing = false;
+  setInterval(async () => {
+    if (processing) return;
+    processing = true;
+    try {
+      await checkAndProcess();
+    } catch (err) {
+      console.error('ポーリングエラー:', err.message);
+    }
+    processing = false;
+  }, 30000);
+
+  // Telegramポーリング（承認/却下ボタン用、3秒間隔）
+  setInterval(async () => {
+    try {
+      await pollTelegramUpdates();
+    } catch (err) {
+      // silent
+    }
+  }, 3000);
+
+  // 初回チェック
+  await wait(2000);
+  try {
+    await checkAndProcess();
+  } catch (err) {
+    console.error('初回チェックエラー:', err.message);
+  }
+
+  console.log('監視中... (Ctrl+C で終了)');
+}
+
+async function checkAndProcess() {
+  const rows = await getSheetData(SHEET_RAKURAKU);
+  if (rows.length <= 1) return;
+
+  let found = false;
+  for (let i = 1; i < rows.length; i++) {
+    const status = rows[i][0] || '';
+    if (status === '要登録') {
+      found = true;
+      console.log('[' + new Date().toLocaleTimeString() + '] 新規エントリ検出: 行' + (i + 1));
+      await handleNewEntry(rows[i], i + 1);
+    }
+  }
+  if (!found) {
+    process.stdout.write('.');
+  }
+}
+
+async function handleNewEntry(row, rowNum) {
+  const data = {
+    jukuName: row[3] || '',
+    jukuNameKana: row[2] || '',
+    gender: row[4] || '男',
+    representativeName: row[5] || '',
+    invoiceNameKana: row[6] || '',
+    representativeNameKana: row[7] || '',
+    skyTantou: row[11] || '',
+    invoiceName: row[12] || '',
+    agent: row[13] || '',
+    postalCode: row[14] || '',
+    address: row[15] || '',
+    tel: row[16] || '',
+    fax: row[17] || '',
+    emergencyTel: row[18] || '',
+    contactEmail: row[19] || '',
+    corpEmail: row[20] || '',
+    applicationType: row[21] || 'WEB',
+  };
+
+  // 文字数チェック
+  const formDataForCheck = {
+    '塾名': data.jukuName,
+    '塾名（ヨミ）': data.jukuNameKana,
+    '代表者名': data.representativeName,
+    '代表者名（ヨミ）': data.representativeNameKana,
+    '請求書宛名（会社名）': data.invoiceName,
+    '請求書宛名（ヨミ）': data.invoiceNameKana,
+    '本社所在地 住所': data.address,
+    '法人 電話番号': data.tel,
+    '窓口ご担当者 メールアドレス': data.contactEmail,
+    '法人 メールアドレス': data.corpEmail,
+  };
+
+  const { issues, truncated } = checkFieldLimits(formDataForCheck);
+
+  if (issues.length > 0) {
+    let msg = `⚠️ <b>文字数超過: ${data.jukuName}</b>\n\n`;
+    msg += `以下の項目が文字数制限を超えています。短縮して登録しますか？\n\n`;
+    for (const issue of issues) {
+      msg += `<b>${issue.field}</b> (${issue.limit}文字制限)\n`;
+      msg += `元: ${issue.original}\n`;
+      msg += `短縮: ${issue.shortened}\n\n`;
+    }
+
+    await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '承認待ち');
+    pendingApprovals.set(String(rowNum), { data, rowNum, truncated });
+
+    await sendTelegram(msg, {
+      inline_keyboard: [
+        [
+          { text: '✅ 承認（短縮して登録）', callback_data: `approve_${rowNum}` },
+          { text: '❌ 却下', callback_data: `reject_${rowNum}` },
+        ]
+      ]
+    });
+  } else {
+    await processRegistration(data, rowNum, null);
+  }
+}
+
+main().catch(err => {
+  console.error('起動エラー:', err.message);
+  process.exit(1);
+});

@@ -238,6 +238,44 @@ function onFormSubmit(e) {
   if (assocCheck.indexOf('はい') >= 0) {
     writeToAssociationSheet_(ss, formData, timestamp);
   }
+
+  // 6. Webhookでらくらく自動登録をトリガー
+  if (!isExisting) {
+    callWebhook_({ event: 'new_registration', jukuName: formData['塾名'] || '', timestamp: timestamp });
+  }
+}
+
+/**
+ * Webhookサーバーにらくらく登録をトリガー
+ */
+function callWebhook_(payload) {
+  var WEBHOOK_URL = PropertiesService.getScriptProperties().getProperty('WEBHOOK_URL');
+  if (!WEBHOOK_URL) {
+    Logger.log('WEBHOOK_URLが未設定です。setWebhookUrl()を実行してください。');
+    return;
+  }
+  try {
+    var options = {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true,
+    };
+    var response = UrlFetchApp.fetch(WEBHOOK_URL, options);
+    Logger.log('Webhook呼び出し: ' + response.getResponseCode());
+  } catch (e) {
+    Logger.log('Webhook呼び出しエラー: ' + e.message);
+  }
+}
+
+/**
+ * Webhook URLを設定する関数（手動実行用）
+ */
+function setWebhookUrl() {
+  // ngrok等で取得した公開URLを設定
+  // 例: PropertiesService.getScriptProperties().setProperty('WEBHOOK_URL', 'https://xxxx.ngrok.io/webhook');
+  Logger.log('現在のURL: ' + (PropertiesService.getScriptProperties().getProperty('WEBHOOK_URL') || '未設定'));
+  Logger.log('設定するには: PropertiesService.getScriptProperties().setProperty("WEBHOOK_URL", "https://your-url/webhook")');
 }
 
 

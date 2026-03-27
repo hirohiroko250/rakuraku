@@ -3,8 +3,11 @@ data.csv
 node_modules/**
 package.json
 package-lock.json
-run_setup.js
-run_browser.js
+*.js
 .git/**
 .gitignore
 .claspignore
+*.csv
+*.zip
+*.txt
+*.png
