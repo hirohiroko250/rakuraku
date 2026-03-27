@@ -237,9 +237,9 @@ function createContractForm() {
       '高校生パック', '英検対策パック', '講習パック'
     ]);
 
-  form.addTextItem()
-    .setTitle('eduplus+ 利用開始希望月')
-    .setHelpText('例：2026年4月');
+  form.addDateItem()
+    .setTitle('eduplus+ 利用開始希望日')
+    .setHelpText('利用開始を希望する日付を選択してください。');
 
   // BUNRI VICTORY
   form.addCheckboxItem()
@@ -250,74 +250,74 @@ function createContractForm() {
       'BUNRI VICTORY 難関大・医学部受験コース'
     ]);
 
-  form.addTextItem()
-    .setTitle('BUNRI VICTORY 利用開始希望月')
-    .setHelpText('例：2026年4月');
+  form.addDateItem()
+    .setTitle('BUNRI VICTORY 利用開始希望日')
+    .setHelpText('利用開始を希望する日付を選択してください。');
 
   // カルチャーキッズ（各コースごとに利用開始希望月）
   form.addSectionHeaderItem()
     .setTitle('カルチャーキッズ')
-    .setHelpText('申込するコンテンツにチェックを入れ、それぞれの利用開始希望月をご記入ください。\nコンテンツごとに異なる月を指定できます。');
+    .setHelpText('申込するコンテンツにチェックを入れ、それぞれの利用開始希望日を選択してください。\nコンテンツごとに異なる日付を指定できます。');
 
   form.addCheckboxItem()
     .setTitle('マインクラフトコース')
     .setChoiceValues(['申込する']);
-  form.addTextItem().setTitle('マインクラフトコース 利用開始希望月').setHelpText('例：2026年4月');
+  form.addDateItem().setTitle('マインクラフトコース 利用開始希望日');
 
   form.addCheckboxItem()
     .setTitle('ゲームクリエイターズコース')
     .setChoiceValues(['申込する']);
-  form.addTextItem().setTitle('ゲームクリエイターズコース 利用開始希望月').setHelpText('例：2026年4月');
+  form.addDateItem().setTitle('ゲームクリエイターズコース 利用開始希望日');
 
   form.addCheckboxItem()
     .setTitle('そろばん教室')
     .setChoiceValues(['申込する']);
-  form.addTextItem().setTitle('そろばん教室 利用開始希望月').setHelpText('例：2026年4月');
+  form.addDateItem().setTitle('そろばん教室 利用開始希望日');
 
   form.addCheckboxItem()
     .setTitle('美文字キッズ教室')
     .setChoiceValues(['申込する']);
-  form.addTextItem().setTitle('美文字キッズ教室 利用開始希望月').setHelpText('例：2026年4月');
+  form.addDateItem().setTitle('美文字キッズ教室 利用開始希望日');
 
   form.addCheckboxItem()
     .setTitle('習字の筆っこ')
     .setChoiceValues(['申込する']);
-  form.addTextItem().setTitle('習字の筆っこ 利用開始希望月').setHelpText('例：2026年4月');
+  form.addDateItem().setTitle('習字の筆っこ 利用開始希望日');
 
   form.addCheckboxItem()
     .setTitle('算数・国語・英語教室')
     .setChoiceValues(['申込する']);
-  form.addTextItem().setTitle('算数・国語・英語教室 利用開始希望月').setHelpText('例：2026年4月');
+  form.addDateItem().setTitle('算数・国語・英語教室 利用開始希望日');
 
   form.addCheckboxItem()
     .setTitle('100万人の速読')
     .setChoiceValues(['申込する']);
-  form.addTextItem().setTitle('100万人の速読 利用開始希望月').setHelpText('例：2026年4月');
+  form.addDateItem().setTitle('100万人の速読 利用開始希望日');
 
   form.addCheckboxItem()
     .setTitle('思考力教材')
     .setChoiceValues(['申込する']);
-  form.addTextItem().setTitle('思考力教材 利用開始希望月').setHelpText('例：2026年4月');
+  form.addDateItem().setTitle('思考力教材 利用開始希望日');
 
   form.addCheckboxItem()
     .setTitle('幼児教育・右脳開発教材')
     .setChoiceValues(['申込する']);
-  form.addTextItem().setTitle('幼児教育・右脳開発教材 利用開始希望月').setHelpText('例：2026年4月');
+  form.addDateItem().setTitle('幼児教育・右脳開発教材 利用開始希望日');
 
   form.addCheckboxItem()
     .setTitle('スマイル将棋')
     .setChoiceValues(['申込する']);
-  form.addTextItem().setTitle('スマイル将棋 利用開始希望月').setHelpText('例：2026年4月');
+  form.addDateItem().setTitle('スマイル将棋 利用開始希望日');
 
   form.addCheckboxItem()
     .setTitle('全国学力向上テスト')
     .setChoiceValues(['申込する']);
-  form.addTextItem().setTitle('全国学力向上テスト 利用開始希望月').setHelpText('例：2026年4月');
+  form.addDateItem().setTitle('全国学力向上テスト 利用開始希望日');
 
   form.addCheckboxItem()
     .setTitle('100万人の速読（単独契約）')
     .setChoiceValues(['申込する']);
-  form.addTextItem().setTitle('100万人の速読（単独契約）利用開始希望月').setHelpText('例：2026年4月');
+  form.addDateItem().setTitle('100万人の速読（単独契約）利用開始希望日');
 
   form.addParagraphTextItem()
     .setTitle('申込コンテンツに関する備考');

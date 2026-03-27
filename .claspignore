@@ -13,6 +13,7 @@ check_limits.js
 run_setup.js
 run_browser.js
 test_flow.js
+test_form_preview.js
 .git/**
 .gitignore
 .claspignore
