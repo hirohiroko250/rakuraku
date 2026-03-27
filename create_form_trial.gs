@@ -17,7 +17,7 @@ function createTrialForm() {
   // ============================================================
   form.addTextItem()
     .setTitle('塾名')
-    .setHelpText('例：個別指導学進館')
+    .setHelpText('例：名大SKY')
     .setRequired(true);
 
   form.addTextItem()
