@@ -1,3 +1,10 @@
 preview.html
 data.csv
+node_modules/**
+package.json
+package-lock.json
+run_setup.js
+run_browser.js
+.git/**
+.gitignore
 .claspignore
