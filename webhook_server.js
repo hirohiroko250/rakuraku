@@ -259,13 +259,28 @@ async function handleTelegramCallback(data, query) {
       text: '承認しました。登録を開始します。',
     });
     pendingApprovals.delete(rowNum);
+    pendingApprovals.delete('retry_' + rowNum);
     await processRegistration(pending.data, pending.rowNum, pending.truncated);
+  } else if (action === 'retry') {
+    await telegramAPI('answerCallbackQuery', {
+      callback_query_id: query.id,
+      text: '再実行します。',
+    });
+    const retryKey = 'retry_' + rowNum;
+    const retryPending = pendingApprovals.get(retryKey) || pending;
+    pendingApprovals.delete(rowNum);
+    pendingApprovals.delete(retryKey);
+    if (retryPending) {
+      await sendTelegram(`🔄 ${retryPending.data.jukuName} の登録を再実行します...`);
+      await processRegistration(retryPending.data, retryPending.rowNum, retryPending.truncated);
+    }
   } else if (action === 'reject') {
     await telegramAPI('answerCallbackQuery', {
       callback_query_id: query.id,
       text: '却下しました。',
     });
     pendingApprovals.delete(rowNum);
+    pendingApprovals.delete('retry_' + rowNum);
     await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '却下');
     await sendTelegram(`❌ ${pending.data.jukuName} の登録を却下しました。`);
   }
@@ -418,10 +433,15 @@ async function getMaxFamilyCode() {
   return maxCode;
 }
 
-// ========== 登録処理 ==========
-async function processRegistration(data, rowNum, truncatedFields) {
+// ========== 登録処理（リトライ・エラー対処付き） ==========
+const MAX_RETRY = 3;
+const RETRY_WAIT = 10000; // 10秒
+
+async function processRegistration(data, rowNum, truncatedFields, retryCount) {
+  retryCount = retryCount || 0;
+
   try {
-    await sendTelegram(`⏳ ${data.jukuName} のらくらく登録を開始します...`);
+    await sendTelegram(`⏳ ${data.jukuName} のらくらく登録を開始します...` + (retryCount > 0 ? `（リトライ ${retryCount}/${MAX_RETRY}）` : ''));
     await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '登録中');
 
     // 文字数超過があれば短縮版を適用
@@ -437,14 +457,36 @@ async function processRegistration(data, rowNum, truncatedFields) {
     const studentCode = toStudentCode(familyCode);
 
     // CSV/ZIP生成
-    const { zipPath, password, memberType, entryDate } = generateCSV(data, familyCode);
+    let csvResult;
+    try {
+      csvResult = generateCSV(data, familyCode);
+    } catch (csvErr) {
+      // CSV生成エラー → 修正依頼
+      await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, 'CSV生成エラー');
+      pendingApprovals.set('retry_' + rowNum, { data, rowNum, truncated: truncatedFields });
+      await sendTelegram(
+        `❌ <b>CSV生成エラー</b>\n\n` +
+        `塾名: ${data.jukuName}\n` +
+        `エラー: ${csvErr.message}\n\n` +
+        `データを修正してから再実行してください。`,
+        {
+          inline_keyboard: [[
+            { text: '🔄 再実行', callback_data: `retry_${rowNum}` },
+            { text: '❌ 中止', callback_data: `reject_${rowNum}` },
+          ]]
+        }
+      );
+      return;
+    }
+
+    const { zipPath, password, memberType, entryDate } = csvResult;
 
     // らくらくアップロード
     const result = await uploadToRakuraku(zipPath);
 
     if (result.success) {
+      // === 登録成功 ===
       await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '登録完了');
-      // 家族コードを記録（C列）
       await updateSheetCell(SHEET_RAKURAKU, `C${rowNum}`, familyCode);
 
       await sendTelegram(
@@ -456,17 +498,102 @@ async function processRegistration(data, rowNum, truncatedFields) {
         `会員種別: ${memberType}\n` +
         `入会日: ${entryDate}`
       );
+
+    } else if (result.result.includes('既に登録') || result.result.includes('重複')) {
+      // === 家族コード重複 → 次の番号でリトライ ===
+      console.log('  家族コード重複検出、次の番号でリトライ...');
+      if (retryCount < MAX_RETRY) {
+        await wait(RETRY_WAIT);
+        await processRegistration(data, rowNum, truncatedFields, retryCount + 1);
+      } else {
+        await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '重複エラー');
+        pendingApprovals.set('retry_' + rowNum, { data, rowNum, truncated: truncatedFields });
+        await sendTelegram(
+          `❌ <b>家族コード重複</b>\n\n` +
+          `塾名: ${data.jukuName}\n` +
+          `${MAX_RETRY}回リトライしましたが解決しませんでした。\n` +
+          `手動で家族コードを確認してください。`,
+          {
+            inline_keyboard: [[
+              { text: '🔄 再実行', callback_data: `retry_${rowNum}` },
+              { text: '❌ 中止', callback_data: `reject_${rowNum}` },
+            ]]
+          }
+        );
+      }
+
     } else {
-      await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '登録失敗');
+      // === その他のアップロード失敗 ===
+      if (retryCount < MAX_RETRY) {
+        // ネットワークエラー等 → 自動リトライ
+        console.log(`  アップロード失敗、${RETRY_WAIT/1000}秒後にリトライ (${retryCount + 1}/${MAX_RETRY})...`);
+        await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, `リトライ中(${retryCount + 1}/${MAX_RETRY})`);
+        await wait(RETRY_WAIT);
+        await processRegistration(data, rowNum, truncatedFields, retryCount + 1);
+      } else {
+        // リトライ上限 → Telegramで手動対応依頼
+        await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '登録失敗');
+        pendingApprovals.set('retry_' + rowNum, { data, rowNum, truncated: truncatedFields });
+        await sendTelegram(
+          `❌ <b>らくらく登録失敗</b>\n\n` +
+          `塾名: ${data.jukuName}\n` +
+          `結果: ${result.result}\n\n` +
+          `${MAX_RETRY}回リトライしましたが失敗しました。`,
+          {
+            inline_keyboard: [[
+              { text: '🔄 再実行', callback_data: `retry_${rowNum}` },
+              { text: '❌ 中止', callback_data: `reject_${rowNum}` },
+            ]]
+          }
+        );
+      }
+    }
+
+  } catch (err) {
+    // === スクリプトエラー ===
+    const isNetworkError = err.message.includes('net::') || err.message.includes('timeout') ||
+                           err.message.includes('ECONNREFUSED') || err.message.includes('ETIMEDOUT');
+
+    if (isNetworkError && retryCount < MAX_RETRY) {
+      // ネットワークエラー → 自動リトライ
+      console.log(`  ネットワークエラー、${RETRY_WAIT/1000}秒後にリトライ (${retryCount + 1}/${MAX_RETRY})...`);
+      await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, `リトライ中(${retryCount + 1}/${MAX_RETRY})`);
+      await wait(RETRY_WAIT);
+      await processRegistration(data, rowNum, truncatedFields, retryCount + 1);
+
+    } else if (err.message.includes('ログイン') || err.message.includes('login') || err.message.includes('認証')) {
+      // ログイン失敗 → 緊急通知
+      await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, 'ログイン失敗');
       await sendTelegram(
-        `❌ <b>らくらく登録失敗</b>\n\n` +
+        `🚨 <b>緊急: らくらくログイン失敗</b>\n\n` +
         `塾名: ${data.jukuName}\n` +
-        `結果: ${result.result}`
+        `エラー: ${err.message}\n\n` +
+        `らくらくのID/パスワードが変更された可能性があります。\n` +
+        `確認して webhook_server.js の RAKURAKU_ID/PW を更新してください。`,
+        {
+          inline_keyboard: [[
+            { text: '🔄 再実行', callback_data: `retry_${rowNum}` },
+          ]]
+        }
+      );
+
+    } else {
+      // その他のエラー
+      await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '登録エラー');
+      pendingApprovals.set('retry_' + rowNum, { data, rowNum, truncated: truncatedFields });
+      await sendTelegram(
+        `❌ <b>登録エラー</b>\n\n` +
+        `塾名: ${data.jukuName}\n` +
+        `エラー: ${err.message}\n\n` +
+        `対処後に再実行できます。`,
+        {
+          inline_keyboard: [[
+            { text: '🔄 再実行', callback_data: `retry_${rowNum}` },
+            { text: '❌ 中止', callback_data: `reject_${rowNum}` },
+          ]]
+        }
       );
     }
-  } catch (err) {
-    await updateSheetCell(SHEET_RAKURAKU, `A${rowNum}`, '登録エラー');
-    await sendTelegram(`❌ エラー: ${data.jukuName}\n${err.message}`);
   }
 }
 
