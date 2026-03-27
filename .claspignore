@@ -3,7 +3,16 @@ data.csv
 node_modules/**
 package.json
 package-lock.json
-*.js
+webhook_server.js
+sokudoku_register.js
+rakuraku_csv_upload.js
+rakuraku_register.js
+check_maxcode.js
+check_excel_upload.js
+check_limits.js
+run_setup.js
+run_browser.js
+test_flow.js
 .git/**
 .gitignore
 .claspignore

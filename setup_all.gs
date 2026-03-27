@@ -35,15 +35,20 @@ function doPost(e) {
 }
 
 /**
- * 全セットアップを一括実行
+ * 全セットアップを一括実行（2フォーム版）
  */
 function setupAll() {
   Logger.log('====== セットアップ開始 ======');
   Logger.log('');
 
-  // Step 1: フォーム生成
-  Logger.log('--- Step 1: フォーム生成 ---');
-  var form = createRakurakuForm();
+  // Step 1: フォーム生成（正式契約 + 体験）
+  Logger.log('--- Step 1a: 正式契約フォーム生成 ---');
+  var contractForm = createContractForm();
+  Logger.log('');
+
+  Logger.log('--- Step 1b: 体験フォーム生成 ---');
+  var trialForm = createTrialForm();
+  var form = contractForm; // 互換性のため
   Logger.log('');
 
   // Step 2: スプレッドシート作成
@@ -58,9 +63,18 @@ function setupAll() {
 
   Logger.log('====== 全セットアップ完了 ======');
 
+  // Step 3b: 体験フォームのトリガー設定
+  Logger.log('--- Step 3b: 体験フォームトリガー設定 ---');
+  setupTrialFormTrigger();
+  Logger.log('');
+
   var result = '====== セットアップ完了 ======\n\n';
-  result += 'フォーム編集URL: ' + form.getEditUrl() + '\n';
-  result += 'フォーム回答URL: ' + form.getPublishedUrl() + '\n';
+  result += '【正式契約フォーム】\n';
+  result += '編集URL: ' + contractForm.getEditUrl() + '\n';
+  result += '回答URL: ' + contractForm.getPublishedUrl() + '\n\n';
+  result += '【体験フォーム】\n';
+  result += '編集URL: ' + trialForm.getEditUrl() + '\n';
+  result += '回答URL: ' + trialForm.getPublishedUrl() + '\n\n';
   result += 'スプレッドシートURL: ' + ss.getUrl() + '\n';
 
   Logger.log(result);

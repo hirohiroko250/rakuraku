@@ -669,9 +669,10 @@ function createRakurakuForm() {
 // Step 2: フォーム送信トリガーの設定
 // ============================================================
 function setupFormTrigger() {
-  var formId = PropertiesService.getScriptProperties().getProperty('FORM_ID');
+  var formId = PropertiesService.getScriptProperties().getProperty('CONTRACT_FORM_ID') ||
+               PropertiesService.getScriptProperties().getProperty('FORM_ID');
   if (!formId) {
-    Logger.log('エラー: 先に createRakurakuForm() を実行してください。');
+    Logger.log('エラー: 先に createContractForm() を実行してください。');
     return;
   }
 
@@ -683,7 +684,7 @@ function setupFormTrigger() {
     }
   }
 
-  // 新しいトリガーを設定
+  // 正式契約フォームのトリガー
   ScriptApp.newTrigger('onFormSubmit')
     .forForm(formId)
     .onFormSubmit()

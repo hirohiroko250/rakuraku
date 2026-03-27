@@ -269,6 +269,113 @@ function callWebhook_(payload) {
 }
 
 /**
+ * 体験フォーム送信トリガーの設定
+ */
+function setupTrialFormTrigger() {
+  var formId = PropertiesService.getScriptProperties().getProperty('TRIAL_FORM_ID');
+  if (!formId) {
+    Logger.log('エラー: 先に createTrialForm() を実行してください。');
+    return;
+  }
+
+  // 既存トリガーを削除（重複防止）
+  var triggers = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === 'onTrialFormSubmit') {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+
+  ScriptApp.newTrigger('onTrialFormSubmit')
+    .forForm(formId)
+    .onFormSubmit()
+    .create();
+
+  Logger.log('体験フォーム送信トリガーを設定しました。');
+}
+
+/**
+ * 体験フォーム送信時の処理
+ */
+function onTrialFormSubmit(e) {
+  var ss = getSpreadsheet_();
+  if (!ss) return;
+
+  var formData = extractFormData_(e);
+  var timestamp = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss');
+
+  // 全件一覧に記録（体験として）
+  var allSheet = ss.getSheetByName(SHEET_NAMES.ALL);
+  if (allSheet) {
+    allSheet.appendRow([
+      timestamp,
+      formData['メールアドレス'] || '',
+      '体験',                           // お客様情報確認
+      '体験',                           // 申込種別
+      '',                               // 既存ID
+      formData['塾名'] || '',
+      formData['塾名（ヨミ）'] || '',
+      formData['会社（法人）or 個人事業主'] || '',
+      formData['代表者名'] || '',
+      formData['代表者名（ヨミ）'] || '',
+      formData['代表者 役職'] || '',
+      formData['代表者 役職（ヨミ）'] || '',
+      formData['本社所在地 郵便番号'] || '',
+      formData['本社所在地 住所'] || '',
+      formData['本社所在地 住所（ヨミ）'] || '',
+      formData['法人 電話番号'] || '',
+      formData['法人 FAX番号'] || '',
+      formData['法人 メールアドレス'] || '',
+      '', '', '', '', '', '',           // 塾本部（空）
+      '', '', '', '', '', '', '',       // 窓口（空）
+      '', '', '',                       // 請求書（空）
+      '', '', '', '', '',               // 請求書その他（空）
+      '', '', '', '', '', '',           // 経理（空）
+      formData['映像教材'] ? (Array.isArray(formData['映像教材']) ? formData['映像教材'].join(', ') : formData['映像教材']) : '',
+      '',                               // eduplus+パック
+      formData['BUNRI VICTORY（文理ヴィクトリー）'] ? (Array.isArray(formData['BUNRI VICTORY（文理ヴィクトリー）']) ? formData['BUNRI VICTORY（文理ヴィクトリー）'].join(', ') : formData['BUNRI VICTORY（文理ヴィクトリー）']) : '',
+      formData['カルチャーキッズ'] ? (Array.isArray(formData['カルチャーキッズ']) ? formData['カルチャーキッズ'].join(', ') : formData['カルチャーキッズ']) : '',
+      '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
+      formData['備考・ご要望'] || '',
+      '体験申込'
+    ]);
+  }
+
+  // らくらく登録用に書き込み（体験 = TEL会員）
+  var rakuSheet = ss.getSheetByName(SHEET_NAMES.RAKURAKU);
+  if (rakuSheet) {
+    rakuSheet.appendRow([
+      '要登録',
+      timestamp,
+      formData['塾名（ヨミ）'] || '',
+      formData['塾名'] || '',
+      '',                                // 性別（体験フォームにはない）
+      formData['代表者名'] || '',
+      '',                                // 請求書宛名ヨミ
+      formData['代表者名（ヨミ）'] || '',
+      '小', '1', '2000/1/1',
+      '',                                // 名大SKY担当者
+      formData['塾名'] || '',            // 請求書宛名 = 塾名
+      '',                                // 販売代理店
+      formData['本社所在地 郵便番号'] || '',
+      formData['本社所在地 住所'] || '',
+      formData['法人 電話番号'] || '',
+      formData['法人 FAX番号'] || '',
+      formData['法人 電話番号'] || '',    // 緊急連絡先 = 法人電話
+      formData['法人 メールアドレス'] || '',
+      '',
+      '体験',                            // 会員種別 = 体験(TEL)
+      '生徒'
+    ]);
+  }
+
+  // コンテンツ別シートに振り分け
+  routeToContentSheets_(ss, formData, timestamp);
+
+  Logger.log('体験フォーム送信処理完了: ' + (formData['塾名'] || ''));
+}
+
+/**
  * Webhook URLを設定する関数（手動実行用）
  */
 function setWebhookUrl() {
