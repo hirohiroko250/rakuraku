@@ -229,9 +229,9 @@ function createContractForm() {
     .setTitle('eduplus+（エデュプラス）教科書準拠映像教材【小・中・高】')
     .setChoiceValues(['申込（パックを下記で選択）', '希望しない']);
 
-  form.addMultipleChoiceItem()
+  form.addCheckboxItem()
     .setTitle('eduplus+ パック選択（申込の方）')
-    .setHelpText('パックをお選びください。')
+    .setHelpText('パックをお選びください。複数選択可能です。')
     .setChoiceValues([
       'フルパック ★おススメ', '小学生パック', '高校受験パック',
       '高校生パック', '英検対策パック', '講習パック'

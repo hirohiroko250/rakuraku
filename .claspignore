@@ -14,6 +14,8 @@ run_setup.js
 run_browser.js
 test_flow.js
 test_form_preview.js
+eduplus_register.js
+sokudoku_register.js
 .git/**
 .gitignore
 .claspignore
