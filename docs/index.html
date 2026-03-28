@@ -178,8 +178,14 @@ function renderGrid(gridId, contents) {
     var st = isActive ? '契約中' : (isTrial ? '体験中' : '未契約');
 
     var btn = '';
-    if ((isActive || isTrial) && c.loginUrl) {
-      btn = '<button class="card-btn card-btn-login" onclick="autoLogin(\'' + c.key + '\')">ログイン</button>';
+    if ((isActive || isTrial) && c.loginUrl && info.id) {
+      var lid = info.id + (c.idSuffix || '');
+      var lpw = info.pw || '';
+      btn = '<a class="card-btn card-btn-login" href="' + c.loginUrl + '" target="_blank">ログインページを開く</a>';
+      btn += '<div style="margin-top:10px;font-size:12px;text-align:left;background:#f5f0ff;padding:8px 10px;border-radius:8px;border:1px solid #e0d0f0">';
+      btn += '<div style="margin-bottom:4px">ID: <code onclick="copyText(this)" style="cursor:pointer;background:#fff;padding:2px 6px;border-radius:4px;user-select:all" title="クリックでコピー">' + lid + '</code></div>';
+      btn += '<div>PW: <code onclick="copyText(this)" style="cursor:pointer;background:#fff;padding:2px 6px;border-radius:4px;user-select:all" title="クリックでコピー">' + lpw + '</code></div>';
+      btn += '</div>';
     } else if (!isActive && !isTrial) {
       btn = '<a class="card-btn card-btn-apply" href="' + CONTRACT_FORM + '" target="_blank">申込む</a>';
     }
@@ -189,6 +195,16 @@ function renderGrid(gridId, contents) {
     if (c.key === 'anpro' && info.courses) extra = '<div class="card-info">' + info.courses + '</div>';
 
     grid.innerHTML += '<div class="card"><h3>' + c.name + '</h3>' + extra + '<div class="status ' + sc + '">' + st + '</div><br>' + btn + '</div>';
+  });
+}
+
+function copyText(el) {
+  var text = el.textContent;
+  navigator.clipboard.writeText(text).then(function() {
+    var orig = el.style.background;
+    el.style.background = '#c8e6c9';
+    el.textContent = 'コピーしました！';
+    setTimeout(function() { el.textContent = text; el.style.background = orig; }, 1000);
   });
 }
 
@@ -210,32 +226,6 @@ function parseCSV(text) {
   return rows;
 }
 
-function autoLogin(key) {
-  var c = videoContents.concat(ckContents).find(function(x) { return x.key === key; });
-  var info = userData[key];
-  if (!c || !c.loginUrl || !info || !info.id) return;
-
-  var loginId = info.id + (c.idSuffix || '');
-  var loginPw = info.pw || '';
-
-  // 全サービス共通: 直接POSTログイン
-  var form = document.createElement('form');
-  form.method = 'POST';
-  form.action = c.loginUrl;
-  form.target = '_blank';
-
-  var i1 = document.createElement('input');
-  i1.type = 'hidden'; i1.name = c.idField; i1.value = loginId;
-  form.appendChild(i1);
-
-  var i2 = document.createElement('input');
-  i2.type = 'hidden'; i2.name = c.pwField; i2.value = loginPw;
-  form.appendChild(i2);
-
-  document.body.appendChild(form);
-  form.submit();
-  document.body.removeChild(form);
-}
 </script>
 </body>
 </html>
