@@ -10,9 +10,11 @@ const ANPRO_PW = 'Gccmeidaisky003';
 const TELEGRAM_TOKEN = '8747647853:AAGdZh8StRFPie6Q9fUsLCecojSCqhMgpho';
 const TELEGRAM_CHAT_ID = '-5016632212';
 
-async function sendTelegram(text) {
+async function sendTelegram(text, replyMarkup) {
+  const params = { chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' };
+  if (replyMarkup) params.reply_markup = replyMarkup;
   return new Promise((resolve, reject) => {
-    const body = JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' });
+    const body = JSON.stringify(params);
     const req = https.request({
       hostname: 'api.telegram.org',
       path: '/bot' + TELEGRAM_TOKEN + '/sendMessage',
@@ -23,6 +25,52 @@ async function sendTelegram(text) {
     req.write(body);
     req.end();
   });
+}
+
+let telegramOffset = 0;
+
+function telegramAPI(method, params) {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify(params);
+    const req = https.request({
+      hostname: 'api.telegram.org',
+      path: '/bot' + TELEGRAM_TOKEN + '/' + method,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    }, res => { let d=''; res.on('data',c=>d+=c); res.on('end',()=>resolve(JSON.parse(d))); });
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+}
+
+/**
+ * Telegramにボタン付きメッセージを送信し、コールバックを待機（最大5分）
+ */
+async function waitForTelegramCallback(text, buttons) {
+  // 現在のoffsetを更新
+  const updates = await telegramAPI('getUpdates', { offset: telegramOffset, timeout: 1 });
+  if (updates.ok) for (const u of updates.result) telegramOffset = u.update_id + 1;
+
+  await sendTelegram(text, { inline_keyboard: buttons });
+  console.log('  Telegramの返信を待機中...');
+
+  const timeout = Date.now() + 300000;
+  while (Date.now() < timeout) {
+    const res = await telegramAPI('getUpdates', { offset: telegramOffset, timeout: 5 });
+    if (res.ok && res.result.length > 0) {
+      for (const u of res.result) {
+        telegramOffset = u.update_id + 1;
+        if (u.callback_query) {
+          await telegramAPI('answerCallbackQuery', { callback_query_id: u.callback_query.id, text: '確認しました' });
+          return u.callback_query.data;
+        }
+      }
+    }
+    await wait(2000);
+  }
+  console.log('  タイムアウト。デフォルト（会員）を適用');
+  return 'ck_member';
 }
 
 /**
@@ -101,16 +149,33 @@ async function registerAnpro(data) {
     if (set) console.log('  ' + name + ' = "' + value + '"');
   }
 
-  // カルチャーキッズ会員: 会員（1番目のradio）
-  await page.evaluate(() => {
-    const radios = document.querySelectorAll('[name="R_M_JUKU_CK.CULTURE_KIDS_FLG"]');
-    if (radios.length >= 1) radios[0].click(); // 会員
-  });
-  console.log('  カルチャーキッズ会員 = 会員');
+  // カルチャーキッズ会員の確認 → Telegram通知
+  console.log('\nカルチャーキッズ会員の確認をTelegramに送信...');
+  const ckReply = await waitForTelegramCallback(
+    `❓ <b>カルチャーキッズ会員確認</b>\n\n` +
+    `塾名: ${data.jukuName}\n` +
+    `塾ID: ${jukuId}\n\n` +
+    `この塾はカルチャーキッズ会員ですか？`,
+    [
+      [
+        { text: '✅ 会員', callback_data: 'ck_member' },
+        { text: '❌ 非会員', callback_data: 'ck_nonmember' },
+      ]
+    ]
+  );
 
-  // コースステータス設定
+  const isCKMember = ckReply === 'ck_member';
+  await page.evaluate((isMember) => {
+    const radios = document.querySelectorAll('[name="R_M_JUKU_CK.CULTURE_KIDS_FLG"]');
+    if (isMember && radios.length >= 1) radios[0].click(); // 会員
+    else if (!isMember && radios.length >= 2) radios[1].click(); // 非会員
+  }, isCKMember);
+  console.log('  カルチャーキッズ会員 = ' + (isCKMember ? '会員' : '非会員'));
+
+  // コースステータス設定（体験フォーム→体験中、契約フォーム→本入会）
   const courses = data.courses || ['minecraft'];
-  const statusValue = data.entryType === 'trial' ? '3' : '1'; // 3=体験中, 1=本入会
+  const statusValue = data.formType === 'trial' ? '3' : '1'; // 3=体験中, 1=本入会
+  console.log('  フォーム種別: ' + (data.formType === 'trial' ? '体験フォーム→体験中' : '契約フォーム→本入会'));
 
   // マイクラコースのステータス
   if (courses.includes('minecraft')) {
@@ -194,7 +259,9 @@ async function registerAnpro(data) {
     `塾ID: ${jukuId}\n` +
     `家族ID: ${jukuId}\n` +
     `コース: ${coursesText}\n` +
-    `ステータス: ${statusValue === '1' ? '本入会' : '体験中'}`
+    `ステータス: ${statusValue === '1' ? '本入会' : '体験中'}\n` +
+    `カルチャーキッズ: ${isCKMember ? '会員' : '非会員'}\n` +
+    `フォーム: ${data.formType === 'trial' ? '体験' : '契約'}`
   );
 
   await browser.close();
@@ -213,7 +280,7 @@ async function main() {
     tel: '052-733-0001',
     tantou: '桜田 一郎',
     courses: ['minecraft'],
-    entryType: 'contract',
+    formType: 'contract', // 'contract'=契約フォーム→本入会, 'trial'=体験フォーム→体験中
   });
   console.log('\n結果:', JSON.stringify(result));
 }
