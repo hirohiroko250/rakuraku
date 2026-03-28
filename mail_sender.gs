@@ -149,10 +149,9 @@ function sendNotificationMail(emails, template) {
   var sent = 0;
   for (var i = 0; i < uniqueEmails.length; i++) {
     try {
-      MailApp.sendEmail({
-        to: uniqueEmails[i],
-        subject: template.subject,
-        body: template.body,
+      GmailApp.sendEmail(uniqueEmails[i], template.subject, template.body, {
+        from: 'eduplus@meidaisky.jp',
+        name: '名大SKY 未来教育事業部',
       });
       Logger.log('メール送信: ' + uniqueEmails[i]);
       sent++;
