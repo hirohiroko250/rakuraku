@@ -121,14 +121,21 @@ function doLogin() {
     headers: {'Content-Type': 'text/plain'},
     body: JSON.stringify({action: 'mypage_login', id: id, pw: pw}),
   })
-  .then(function(r) { return r.json(); })
-  .then(function(res) {
+  .then(function(r) { return r.text(); })
+  .then(function(text) {
     document.getElementById('loading').style.display = 'none';
     document.getElementById('loginBtn').disabled = false;
-    if (res.status === 'ok' && res.data) {
-      userData = res.data;
-      showDashboard();
-    } else {
+    try {
+      var res = JSON.parse(text);
+      if (res.status === 'ok' && res.data) {
+        userData = res.data;
+        showDashboard();
+      } else {
+        document.getElementById('loginError').textContent = 'IDまたはパスワードが間違っています';
+        document.getElementById('loginError').style.display = 'block';
+      }
+    } catch(e) {
+      document.getElementById('loginError').textContent = '応答エラー: ' + text.substring(0, 100);
       document.getElementById('loginError').style.display = 'block';
     }
   })
