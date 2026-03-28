@@ -218,7 +218,26 @@ function autoLogin(key) {
   var loginId = info.id + (c.idSuffix || '');
   var loginPw = info.pw || '';
 
-  // 隠しフォームでPOSTログイン
+  if (c.key === 'eduplus') {
+    // eduplusはVIEWSTATEが必要なため、中間ページでログイン
+    var w = window.open('', '_blank');
+    w.document.write('<html><body><p>ログイン中...</p><script>' +
+      'fetch("https://www.eduplus.jp/eduplus/").then(r=>r.text()).then(html=>{' +
+      'var vs=(html.match(/name="__VIEWSTATE"\\s+value="([^"]*)"/)||[])[1]||"";' +
+      'var vsg=(html.match(/name="__VIEWSTATEGENERATOR"\\s+value="([^"]*)"/)||[])[1]||"";' +
+      'var ev=(html.match(/name="__EVENTVALIDATION"\\s+value="([^"]*)"/)||[])[1]||"";' +
+      'var f=document.createElement("form");f.method="POST";f.action="https://www.eduplus.jp/eduplus/";' +
+      'function ah(n,v){var i=document.createElement("input");i.type="hidden";i.name=n;i.value=v;f.appendChild(i);}' +
+      'ah("__VIEWSTATE",vs);ah("__VIEWSTATEGENERATOR",vsg);ah("__EVENTVALIDATION",ev);' +
+      'ah("index","' + loginId + '");ah("pass","' + loginPw + '");ah("btnLogin","ログイン");' +
+      'document.body.appendChild(f);f.submit();' +
+      '}).catch(e=>{document.body.innerHTML="<p>エラー: "+e.message+"</p><a href=\\"https://www.eduplus.jp/eduplus/\\">手動でログイン</a>";});' +
+      '</sc' + 'ript></body></html>');
+    w.document.close();
+    return;
+  }
+
+  // 速読・anproは直接POSTログイン
   var form = document.createElement('form');
   form.method = 'POST';
   form.action = c.loginUrl;
