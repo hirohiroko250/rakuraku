@@ -17,6 +17,7 @@ test_form_preview.js
 eduplus_register.js
 anpro_register.js
 cleanup_test.js
+eduplus_analyze.js
 .git/**
 .gitignore
 .claspignore

@@ -84,6 +84,47 @@ function setupAll() {
 /**
  * スプレッドシートIDを手動で修正
  */
+/**
+ * 不要なスプレッドシート・フォームを削除
+ */
+function cleanupDriveFiles() {
+  // 現在使用中のID
+  var currentSSId = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  var currentContractFormId = PropertiesService.getScriptProperties().getProperty('CONTRACT_FORM_ID');
+  var currentTrialFormId = PropertiesService.getScriptProperties().getProperty('TRIAL_FORM_ID');
+
+  Logger.log('現在使用中:');
+  Logger.log('  SS: ' + currentSSId);
+  Logger.log('  契約フォーム: ' + currentContractFormId);
+  Logger.log('  体験フォーム: ' + currentTrialFormId);
+
+  // 「コンテンツ総合申込」を含むファイルを検索
+  var files = DriveApp.searchFiles('title contains "コンテンツ総合申込" or title contains "名大SKY コンテンツ"');
+  var deleted = 0;
+  while (files.hasNext()) {
+    var file = files.next();
+    var id = file.getId();
+    if (id !== currentSSId && id !== currentContractFormId && id !== currentTrialFormId) {
+      Logger.log('削除: ' + file.getName() + ' (' + id + ')');
+      file.setTrashed(true);
+      deleted++;
+    } else {
+      Logger.log('保持: ' + file.getName() + ' (' + id + ')');
+    }
+  }
+
+  // 旧フォーム（「らくらく登録用」等）も検索
+  var oldFiles = DriveApp.searchFiles('title contains "らくらく登録用"');
+  while (oldFiles.hasNext()) {
+    var file = oldFiles.next();
+    Logger.log('削除(旧): ' + file.getName() + ' (' + file.getId() + ')');
+    file.setTrashed(true);
+    deleted++;
+  }
+
+  Logger.log('\n' + deleted + '件のファイルをゴミ箱に移動しました');
+}
+
 function fixSpreadsheetId() {
   PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', '1QPkrGT_cNe49ugEfSZ_oc5PWOXSqD8JNSBw6uM6jIXM');
   Logger.log('SPREADSHEET_ID を 1QPkrGT_cNe49ugEfSZ_oc5PWOXSqD8JNSBw6uM6jIXM に設定しました');
