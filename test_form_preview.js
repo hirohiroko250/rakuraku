@@ -1,7 +1,7 @@
 const puppeteer = require('puppeteer');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSce_wUd4O7mdtQKhmrfVPYo3GkES5yt4ZtX_YJsaUtv02Nv1A/viewform';
+const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSfh2gjHGD4Iq7mKkkQ0oqPDpkAEMF3Xl6U6Kdipmva1pRV-FA/viewform';
 
 async function main() {
   const browser = await puppeteer.launch({
