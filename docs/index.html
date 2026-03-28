@@ -87,7 +87,7 @@ var TRIAL_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdhGN6kRTa1RQxjdyI8F9
 var userData = null;
 
 var videoContents = [
-  {key:'eduplus',name:'eduplus+',loginUrl:'https://www.eduplus.jp/eduplus/idreg/juku/juku_login.aspx',idField:'jid',pwField:'jpw',idSuffix:'00000'},
+  {key:'eduplus',name:'eduplus+',loginUrl:'https://www.eduplus.jp/eduplus/',idField:'',pwField:'',idSuffix:'00000',directLink:true},
   {key:'bv',name:'BUNRI VICTORY'},
 ];
 
@@ -179,7 +179,12 @@ function renderGrid(gridId, contents) {
 
     var btn = '';
     if ((isActive || isTrial) && c.loginUrl && info.id) {
+      var lid = info.id + (c.idSuffix || '');
+      var lpw = info.pw || '';
       btn = '<button class="card-btn card-btn-login" onclick="autoLogin(\'' + c.key + '\')">ログイン</button>';
+      btn += '<div style="margin-top:8px;font-size:11px;color:#888;text-align:left;background:#f9f9f9;padding:6px 8px;border-radius:6px">';
+      btn += 'ID: <span style="user-select:all;color:#333">' + lid + '</span><br>';
+      btn += 'PW: <span style="user-select:all;color:#333">' + lpw + '</span></div>';
     } else if (!isActive && !isTrial) {
       btn = '<a class="card-btn card-btn-apply" href="' + CONTRACT_FORM + '" target="_blank">申込む</a>';
     }
@@ -218,6 +223,13 @@ function autoLogin(key) {
   var loginId = info.id + (c.idSuffix || '');
   var loginPw = info.pw || '';
 
+  if (c.directLink) {
+    // 直接リンク（自動ログイン不可のサービス）
+    window.open(c.loginUrl, '_blank');
+    return;
+  }
+
+  // 隠しフォームでPOSTログイン
   var form = document.createElement('form');
   form.method = 'POST';
   form.action = c.loginUrl;
