@@ -81,7 +81,7 @@ body{font-family:"Noto Sans JP","Hiragino Sans",Arial,sans-serif;background:#f5f
 </div>
 
 <script>
-var API_URL = 'https://script.google.com/macros/s/AKfycbxWEmxgFWOFlkIreNXFKWIGpAXeLIcpyDDTPbv3BrUWwlIY0zNtpYZDSQ7fq8VVhKxI/exec';
+var SHEET_URL = 'https://docs.google.com/spreadsheets/d/1XSS-VzM48pVpQkTLrkaai6YdjFg5xe3yTuE2VcKlv9Q/gviz/tq?tqx=out:csv&sheet=%E3%83%9E%E3%82%A4%E3%83%9A%E3%83%BC%E3%82%B8%E3%83%A6%E3%83%BC%E3%82%B6%E3%83%BC';
 var CONTRACT_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSfh2gjHGD4Iq7mKkkQ0oqPDpkAEMF3Xl6U6Kdipmva1pRV-FA/viewform';
 var TRIAL_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdhGN6kRTa1RQxjdyI8F93GLUlnzdxSAshbvrL1lt_O7f2q-Q/viewform';
 var userData = null;
@@ -116,28 +116,31 @@ function doLogin() {
   document.getElementById('loading').style.display = 'block';
   document.getElementById('loginBtn').disabled = true;
 
-  fetch(API_URL, {
-    method: 'POST',
-    headers: {'Content-Type': 'text/plain'},
-    body: JSON.stringify({action: 'mypage_login', id: id, pw: pw}),
-  })
+  fetch(SHEET_URL)
   .then(function(r) { return r.text(); })
-  .then(function(text) {
+  .then(function(csv) {
     document.getElementById('loading').style.display = 'none';
     document.getElementById('loginBtn').disabled = false;
-    try {
-      var res = JSON.parse(text);
-      if (res.status === 'ok' && res.data) {
-        userData = res.data;
-        showDashboard();
-      } else {
-        document.getElementById('loginError').textContent = 'IDまたはパスワードが間違っています';
-        document.getElementById('loginError').style.display = 'block';
+    var rows = parseCSV(csv);
+    var found = null;
+    for (var i = 1; i < rows.length; i++) {
+      if (rows[i][0] === id && rows[i][1] === pw) {
+        found = {
+          jukuName: rows[i][2], familyCode: rows[i][3],
+          eduplus: {status:rows[i][4],id:rows[i][5],pw:rows[i][6],pack:rows[i][7]},
+          sokudoku: {status:rows[i][8],id:rows[i][9],pw:rows[i][10]},
+          anpro: {status:rows[i][11],id:rows[i][12],pw:rows[i][13],courses:rows[i][14]},
+          bv: {status:rows[i][15]},
+          soroban: {status:rows[i][16]}, bimoji: {status:rows[i][17]},
+          fudekko: {status:rows[i][18]}, sansu: {status:rows[i][19]},
+          shikouryoku: {status:rows[i][20]}, youji: {status:rows[i][21]},
+          shogi: {status:rows[i][22]}, gakuryoku: {status:rows[i][23]},
+        };
+        break;
       }
-    } catch(e) {
-      document.getElementById('loginError').textContent = '応答エラー: ' + text.substring(0, 100);
-      document.getElementById('loginError').style.display = 'block';
     }
+    if (found) { userData = found; showDashboard(); }
+    else { document.getElementById('loginError').textContent = 'IDまたはパスワードが間違っています'; document.getElementById('loginError').style.display = 'block'; }
   })
   .catch(function(err) {
     document.getElementById('loading').style.display = 'none';
@@ -187,6 +190,24 @@ function renderGrid(gridId, contents) {
 
     grid.innerHTML += '<div class="card"><h3>' + c.name + '</h3>' + extra + '<div class="status ' + sc + '">' + st + '</div><br>' + btn + '</div>';
   });
+}
+
+function parseCSV(text) {
+  var rows = []; var row = []; var cell = ''; var inQuote = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (c === '"') { inQuote = !inQuote; }
+    else if (c === ',' && !inQuote) { row.push(cell); cell = ''; }
+    else if ((c === '\n' || c === '\r') && !inQuote) {
+      if (c === '\r' && text[i+1] === '\n') i++;
+      row.push(cell); cell = '';
+      if (row.some(function(x){return x;})) rows.push(row);
+      row = [];
+    }
+    else { cell += c; }
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
 }
 
 function autoLogin(key) {
