@@ -213,20 +213,91 @@ function onFormSubmit(e) {
   // 2. 既存顧客チェック
   var isExisting = (formData['お客様情報確認'] || '').indexOf('現在利用中') >= 0;
 
-  // 3. らくらく登録用データ生成
+  // 3. らくらく登録用データ生成 / 既存顧客の体験→本入会切替
   if (!isExisting) {
     writeToRakurakuSheet_(ss, formData, timestamp);
   } else {
-    // 既存顧客: らくらく登録用にスキップ記録
+    // 既存顧客: 体験→本入会の切替処理
+    var existingId = formData['既存ID'] || '';
     var rakuSheet = ss.getSheetByName(SHEET_NAMES.RAKURAKU);
-    if (rakuSheet) {
-      rakuSheet.appendRow([
-        '登録済み（スキップ）', timestamp,
-        formData['塾名（ヨミ）'] || '', formData['塾名'] || '',
-        '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
-        '', '',
-        '既存ID: ' + (formData['既存ID'] || '不明') + ' - 登録済みのためスキップ'
-      ]);
+    var allSheet = ss.getSheetByName(SHEET_NAMES.ALL);
+
+    // 全件一覧から既存データを検索して体験ユーザーか判定
+    var isTrialUpgrade = false;
+    var existingRowNum = -1;
+    if (allSheet) {
+      var allData = allSheet.getDataRange().getValues();
+      for (var r = 1; r < allData.length; r++) {
+        var rowId = String(allData[r][4] || '').trim(); // 既存ID列
+        var rowName = String(allData[r][5] || '').trim(); // 塾名列
+        var rowStatus = String(allData[r][allData[r].length - 1] || '').trim(); // 処理ステータス列
+        if ((existingId && rowId === existingId) ||
+            (formData['塾名'] && rowName === formData['塾名'])) {
+          if (rowStatus.indexOf('体験') >= 0) {
+            isTrialUpgrade = true;
+            existingRowNum = r + 1;
+          }
+          break;
+        }
+      }
+    }
+
+    if (isTrialUpgrade && allSheet) {
+      // 体験→本入会切替: ステータス履歴を更新
+      var statusCol = allSheet.getLastColumn(); // 処理ステータス列
+      var currentStatus = allSheet.getRange(existingRowNum, statusCol).getValue();
+      var historyText = currentStatus + ' → ' + timestamp + ' 本入会切替（契約フォームから）';
+      allSheet.getRange(existingRowNum, statusCol).setValue(historyText);
+
+      // らくらく登録用にも切替記録を追加
+      if (rakuSheet) {
+        rakuSheet.appendRow([
+          '体験→本入会切替', timestamp,
+          formData['塾名（ヨミ）'] || '', formData['塾名'] || '',
+          '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
+          'お申込', '生徒',
+          '既存ID: ' + existingId + ' / 体験→本入会切替 / 元ステータス: ' + currentStatus
+        ]);
+      }
+
+      // Telegram通知
+      var TELEGRAM_TOKEN = '8747647853:AAGdZh8StRFPie6Q9fUsLCecojSCqhMgpho';
+      var TELEGRAM_CHAT_ID = '-5016632212';
+      try {
+        UrlFetchApp.fetch('https://api.telegram.org/bot' + TELEGRAM_TOKEN + '/sendMessage', {
+          method: 'post',
+          contentType: 'application/json',
+          payload: JSON.stringify({
+            chat_id: TELEGRAM_CHAT_ID,
+            text: '🔄 体験→本入会切替\n\n' +
+              '塾名: ' + (formData['塾名'] || '') + '\n' +
+              '既存ID: ' + existingId + '\n' +
+              '日時: ' + timestamp + '\n\n' +
+              '以下のシステムのステータスを本入会に切り替えてください:\n' +
+              '・らくらく: TEL会員→WEB会員\n' +
+              '・速読: 体験中→本入会\n' +
+              '・anpro: 体験中→本入会\n' +
+              '・eduplus: 体験塾→契約塾',
+            parse_mode: 'HTML',
+          }),
+          muteHttpExceptions: true,
+        });
+      } catch (e) {
+        Logger.log('Telegram通知エラー: ' + e.message);
+      }
+
+      Logger.log('体験→本入会切替: ' + (formData['塾名'] || '') + ' (ID:' + existingId + ')');
+    } else {
+      // 既存顧客（体験以外）: スキップ記録
+      if (rakuSheet) {
+        rakuSheet.appendRow([
+          '登録済み（スキップ）', timestamp,
+          formData['塾名（ヨミ）'] || '', formData['塾名'] || '',
+          '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
+          '', '',
+          '既存ID: ' + existingId + ' - 登録済みのためスキップ'
+        ]);
+      }
     }
   }
 
@@ -369,7 +440,7 @@ function onTrialFormSubmit(e) {
       formData['カルチャーキッズ'] ? (Array.isArray(formData['カルチャーキッズ']) ? formData['カルチャーキッズ'].join(', ') : formData['カルチャーキッズ']) : '',
       '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
       formData['備考・ご要望'] || '',
-      '体験申込'
+      timestamp + ' 体験申込'
     ]);
   }
 
@@ -477,7 +548,7 @@ function writeToAllSheet_(ss, d, ts) {
     d['【検定】電話番号'] || '', d['【検定】FAX番号'] || '',
     d['【検定】eメール'] || '', d['【検定】教室名'] || '',
     d['申込コンテンツに関する備考'] || '',
-    '未処理'
+    timestamp + ' 契約申込'
   ]);
 }
 
