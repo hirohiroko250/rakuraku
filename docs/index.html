@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>名大SKY マイページ</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Noto Sans JP","Hiragino Sans",Arial,sans-serif;background:#f5f5f5}
+.header{background:linear-gradient(135deg,#512da8,#7c4dff);color:#fff;padding:20px;text-align:center}
+.header h1{font-size:22px}
+.header p{font-size:12px;opacity:.8;margin-top:4px}
+.container{max-width:860px;margin:0 auto;padding:20px}
+.login-box{background:#fff;border-radius:12px;padding:40px;margin-top:30px;box-shadow:0 2px 8px rgba(0,0,0,.1);max-width:400px;margin-left:auto;margin-right:auto}
+.login-box h2{text-align:center;margin-bottom:24px;color:#333}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:14px;margin-bottom:4px;color:#555}
+.form-group input{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font-size:16px;outline:none}
+.form-group input:focus{border-color:#7c4dff}
+.btn{width:100%;padding:14px;background:#512da8;color:#fff;border:none;border-radius:8px;font-size:16px;cursor:pointer;margin-top:8px}
+.btn:hover{background:#7c4dff}
+.btn:disabled{background:#ccc;cursor:not-allowed}
+.error{color:#d32f2f;text-align:center;margin-top:12px;display:none;font-size:14px}
+.dashboard{display:none}
+.dash-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.juku-name{font-size:20px;color:#512da8;font-weight:bold}
+.logout-btn{color:#999;font-size:13px;cursor:pointer;text-decoration:underline}
+.content-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.card{background:#fff;border-radius:12px;padding:24px;box-shadow:0 2px 8px rgba(0,0,0,.08);text-align:center;transition:transform .2s}
+.card:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,.12)}
+.card h3{font-size:15px;margin-bottom:8px;color:#333}
+.card-info{font-size:12px;color:#888;margin-bottom:8px}
+.status{display:inline-block;padding:4px 16px;border-radius:20px;font-size:13px;font-weight:bold;margin-bottom:14px}
+.status-active{background:#e8f5e9;color:#2e7d32}
+.status-trial{background:#fff3e0;color:#e65100}
+.status-none{background:#f5f5f5;color:#9e9e9e}
+.card-btn{display:inline-block;padding:10px 24px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:bold;cursor:pointer;border:none}
+.card-btn-login{background:#512da8;color:#fff}
+.card-btn-login:hover{background:#7c4dff}
+.card-btn-apply{background:#ff9800;color:#fff}
+.card-btn-apply:hover{background:#ffa726}
+.section-title{font-size:16px;color:#333;font-weight:bold;margin:24px 0 12px;padding-bottom:8px;border-bottom:2px solid #512da8}
+.loading{text-align:center;padding:20px;color:#7c4dff;display:none}
+.loading .spinner{display:inline-block;width:20px;height:20px;border:3px solid #ddd;border-top-color:#7c4dff;border-radius:50%;animation:spin .8s linear infinite;margin-right:8px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="header">
+<h1>名大SKY マイページ</h1>
+<p>コンテンツ利用状況の確認・各サービスへのログイン</p>
+</div>
+
+<div class="container">
+
+<!-- ログイン画面 -->
+<div id="loginSection" class="login-box">
+<h2>ログイン</h2>
+<div class="form-group"><label>マイページID</label><input type="text" id="loginId" autocomplete="username"></div>
+<div class="form-group"><label>パスワード</label><input type="password" id="loginPw" autocomplete="current-password"></div>
+<button class="btn" id="loginBtn" onclick="doLogin()">ログイン</button>
+<div class="loading" id="loading"><span class="spinner"></span>ログイン中...</div>
+<p class="error" id="loginError">IDまたはパスワードが間違っています</p>
+</div>
+
+<!-- ダッシュボード -->
+<div id="dashboard" class="dashboard">
+<div class="dash-header">
+  <span class="juku-name" id="jukuNameDisplay"></span>
+  <span class="logout-btn" onclick="doLogout()">ログアウト</span>
+</div>
+
+<div class="section-title">映像教材</div>
+<div class="content-grid" id="gridVideo"></div>
+
+<div class="section-title">カルチャーキッズ</div>
+<div class="content-grid" id="gridCK"></div>
+</div>
+
+</div>
+
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbxWEmxgFWOFlkIreNXFKWIGpAXeLIcpyDDTPbv3BrUWwlIY0zNtpYZDSQ7fq8VVhKxI/exec';
+var CONTRACT_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSfh2gjHGD4Iq7mKkkQ0oqPDpkAEMF3Xl6U6Kdipmva1pRV-FA/viewform';
+var TRIAL_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdhGN6kRTa1RQxjdyI8F93GLUlnzdxSAshbvrL1lt_O7f2q-Q/viewform';
+var userData = null;
+
+var videoContents = [
+  {key:'eduplus',name:'eduplus+',loginUrl:'https://www.eduplus.jp/eduplus/idreg/juku/juku_login.aspx',idField:'jid',pwField:'jpw',idSuffix:'00000'},
+  {key:'bv',name:'BUNRI VICTORY'},
+];
+
+var ckContents = [
+  {key:'anpro',name:'プログラミング（マイクラ/GCC）',loginUrl:'https://anpro.jp/',idField:'INPUT_LOGIN_ID',pwField:'M_LOGIN.PASS',idSuffix:'00000'},
+  {key:'sokudoku',name:'100万人の速読',loginUrl:'https://new.100mil-sokudoku.com/',idField:'INPUT_LOGIN_ID',pwField:'M_LOGIN.PASS',idSuffix:'00000'},
+  {key:'soroban',name:'そろばん教室'},
+  {key:'bimoji',name:'美文字キッズ教室'},
+  {key:'fudekko',name:'習字の筆っこ'},
+  {key:'sansu',name:'算数・国語・英語教室'},
+  {key:'shikouryoku',name:'思考力教材'},
+  {key:'youji',name:'幼児教育・右脳開発教材'},
+  {key:'shogi',name:'スマイル将棋'},
+  {key:'gakuryoku',name:'全国学力向上テスト'},
+];
+
+document.getElementById('loginPw').addEventListener('keypress', function(e) {
+  if (e.key === 'Enter') doLogin();
+});
+
+function doLogin() {
+  var id = document.getElementById('loginId').value;
+  var pw = document.getElementById('loginPw').value;
+  if (!id || !pw) return;
+  document.getElementById('loginError').style.display = 'none';
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('loginBtn').disabled = true;
+
+  fetch(API_URL, {
+    method: 'POST',
+    headers: {'Content-Type': 'text/plain'},
+    body: JSON.stringify({action: 'mypage_login', id: id, pw: pw}),
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(res) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('loginBtn').disabled = false;
+    if (res.status === 'ok' && res.data) {
+      userData = res.data;
+      showDashboard();
+    } else {
+      document.getElementById('loginError').style.display = 'block';
+    }
+  })
+  .catch(function(err) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('loginBtn').disabled = false;
+    document.getElementById('loginError').textContent = '通信エラー: ' + err.message;
+    document.getElementById('loginError').style.display = 'block';
+  });
+}
+
+function doLogout() {
+  userData = null;
+  document.getElementById('loginSection').style.display = 'block';
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('loginId').value = '';
+  document.getElementById('loginPw').value = '';
+}
+
+function showDashboard() {
+  document.getElementById('loginSection').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  document.getElementById('jukuNameDisplay').textContent = userData.jukuName + ' 様';
+  renderGrid('gridVideo', videoContents);
+  renderGrid('gridCK', ckContents);
+}
+
+function renderGrid(gridId, contents) {
+  var grid = document.getElementById(gridId);
+  grid.innerHTML = '';
+  contents.forEach(function(c) {
+    var info = userData[c.key] || {status: '未契約'};
+    var status = info.status || '未契約';
+    var isActive = status === '契約中' || status === '本入会';
+    var isTrial = status === '体験中' || status === '体験';
+    var sc = isActive ? 'status-active' : (isTrial ? 'status-trial' : 'status-none');
+    var st = isActive ? '契約中' : (isTrial ? '体験中' : '未契約');
+
+    var btn = '';
+    if ((isActive || isTrial) && c.loginUrl && info.id) {
+      btn = '<button class="card-btn card-btn-login" onclick="autoLogin(\'' + c.key + '\')">ログイン</button>';
+    } else if (!isActive && !isTrial) {
+      btn = '<a class="card-btn card-btn-apply" href="' + CONTRACT_FORM + '" target="_blank">申込む</a>';
+    }
+
+    var extra = '';
+    if (c.key === 'eduplus' && info.pack) extra = '<div class="card-info">' + info.pack + '</div>';
+    if (c.key === 'anpro' && info.courses) extra = '<div class="card-info">' + info.courses + '</div>';
+
+    grid.innerHTML += '<div class="card"><h3>' + c.name + '</h3>' + extra + '<div class="status ' + sc + '">' + st + '</div><br>' + btn + '</div>';
+  });
+}
+
+function autoLogin(key) {
+  var c = videoContents.concat(ckContents).find(function(x) { return x.key === key; });
+  var info = userData[key];
+  if (!c || !c.loginUrl || !info || !info.id) return;
+
+  var loginId = info.id + (c.idSuffix || '');
+  var loginPw = info.pw || '';
+
+  var form = document.createElement('form');
+  form.method = 'POST';
+  form.action = c.loginUrl;
+  form.target = '_blank';
+
+  var i1 = document.createElement('input');
+  i1.type = 'hidden'; i1.name = c.idField; i1.value = loginId;
+  form.appendChild(i1);
+
+  var i2 = document.createElement('input');
+  i2.type = 'hidden'; i2.name = c.pwField; i2.value = loginPw;
+  form.appendChild(i2);
+
+  document.body.appendChild(form);
+  form.submit();
+  document.body.removeChild(form);
+}
+</script>
+</body>
+</html>

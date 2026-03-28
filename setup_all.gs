@@ -1,9 +1,8 @@
 /**
  * Web App: GETリクエスト
  */
-function doGet() {
-  var result = setupAll();
-  return ContentService.createTextOutput(result).setMimeType(ContentService.MimeType.TEXT);
+function doGet(e) {
+  return HtmlService.createHtmlOutput('<h1>テスト</h1><p>Web Appは動作しています</p>');
 }
 
 /**
@@ -20,6 +19,11 @@ function doPost(e) {
       sheet.getRange(data.cell).setValue(data.value);
       return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
     }
+  }
+
+  if (data.action === 'mypage_login') {
+    var result = authenticateMypage(data.id, data.pw);
+    return ContentService.createTextOutput(JSON.stringify({ status: result ? 'ok' : 'error', data: result })).setMimeType(ContentService.MimeType.JSON);
   }
 
   if (data.action === 'read') {
