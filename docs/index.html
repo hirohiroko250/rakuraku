@@ -87,13 +87,13 @@ var TRIAL_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdhGN6kRTa1RQxjdyI8F9
 var userData = null;
 
 var videoContents = [
-  {key:'eduplus',name:'eduplus+',loginUrl:'https://www.eduplus.jp/eduplus/',idField:'',pwField:'',idSuffix:'00000',directLink:true},
+  {key:'eduplus',name:'eduplus+',loginUrl:'https://www.eduplus.jp/eduplus/idreg/master/master_login.aspx',idField:'ms_index',pwField:'ms_pass',idSuffix:'',useAdmin:true,adminId:'master1',adminPw:'kanrisha1650'},
   {key:'bv',name:'BUNRI VICTORY'},
 ];
 
 var ckContents = [
-  {key:'anpro',name:'プログラミング（マイクラ/GCC）',loginUrl:'https://anpro.jp/',idField:'INPUT_LOGIN_ID',pwField:'M_LOGIN.PASS',idSuffix:'00000'},
-  {key:'sokudoku',name:'100万人の速読',loginUrl:'https://new.100mil-sokudoku.com/manager',idField:'INPUT_LOGIN_ID',pwField:'M_LOGIN.PASS',idSuffix:'00000'},
+  {key:'anpro',name:'プログラミング（マイクラ/GCC）',loginUrl:'https://anpro.jp/',idField:'INPUT_LOGIN_ID',pwField:'M_LOGIN.PASS',idSuffix:'',useAdmin:true,adminId:'999003',adminPw:'Gccmeidaisky003'},
+  {key:'sokudoku',name:'100万人の速読',loginUrl:'https://new.100mil-sokudoku.com/manager',idField:'INPUT_LOGIN_ID',pwField:'M_LOGIN.PASS',idSuffix:'',useAdmin:true,adminId:'999003',adminPw:'Gccmeidaisky003'},
   {key:'soroban',name:'そろばん教室'},
   {key:'bimoji',name:'美文字キッズ教室'},
   {key:'fudekko',name:'習字の筆っこ'},
@@ -178,13 +178,8 @@ function renderGrid(gridId, contents) {
     var st = isActive ? '契約中' : (isTrial ? '体験中' : '未契約');
 
     var btn = '';
-    if ((isActive || isTrial) && c.loginUrl && info.id) {
-      var lid = info.id + (c.idSuffix || '');
-      var lpw = info.pw || '';
-      btn = '<button class="card-btn card-btn-login" onclick="autoLogin(\'' + c.key + '\')">ログイン</button>';
-      btn += '<div style="margin-top:8px;font-size:11px;color:#888;text-align:left;background:#f9f9f9;padding:6px 8px;border-radius:6px">';
-      btn += 'ID: <span style="user-select:all;color:#333">' + lid + '</span><br>';
-      btn += 'PW: <span style="user-select:all;color:#333">' + lpw + '</span></div>';
+    if ((isActive || isTrial) && c.loginUrl) {
+      btn = '<button class="card-btn card-btn-login" onclick="autoLogin(\'' + c.key + '\')">管理画面を開く</button>';
     } else if (!isActive && !isTrial) {
       btn = '<a class="card-btn card-btn-apply" href="' + CONTRACT_FORM + '" target="_blank">申込む</a>';
     }
@@ -217,16 +212,17 @@ function parseCSV(text) {
 
 function autoLogin(key) {
   var c = videoContents.concat(ckContents).find(function(x) { return x.key === key; });
-  var info = userData[key];
-  if (!c || !c.loginUrl || !info || !info.id) return;
+  if (!c || !c.loginUrl) return;
 
-  var loginId = info.id + (c.idSuffix || '');
-  var loginPw = info.pw || '';
-
-  if (c.directLink) {
-    // 直接リンク（自動ログイン不可のサービス）
-    window.open(c.loginUrl, '_blank');
-    return;
+  var loginId, loginPw;
+  if (c.useAdmin) {
+    loginId = c.adminId;
+    loginPw = c.adminPw;
+  } else {
+    var info = userData[key];
+    if (!info || !info.id) return;
+    loginId = info.id + (c.idSuffix || '');
+    loginPw = info.pw || '';
   }
 
   // 隠しフォームでPOSTログイン
@@ -242,6 +238,18 @@ function autoLogin(key) {
   var i2 = document.createElement('input');
   i2.type = 'hidden'; i2.name = c.pwField; i2.value = loginPw;
   form.appendChild(i2);
+
+  // eduplusはsubmitボタンのname/valueも必要
+  if (c.key === 'eduplus') {
+    var i3 = document.createElement('input');
+    i3.type = 'hidden'; i3.name = 'bms_login'; i3.value = 'ログイン';
+    form.appendChild(i3);
+  }
+  if (c.key === 'sokudoku' || c.key === 'anpro') {
+    var i4 = document.createElement('input');
+    i4.type = 'hidden'; i4.name = 'login'; i4.value = 'ログイン';
+    form.appendChild(i4);
+  }
 
   document.body.appendChild(form);
   form.submit();
