@@ -1,77 +1,14 @@
 const puppeteer = require('puppeteer');
-const https = require('https');
-const wait = ms => new Promise(r => setTimeout(r, ms));
 
-const ANPRO_URL = 'https://anpro.jp/';
-const JUKU_LIST_URL = 'https://anpro.jp/JukuId/Index';
-const ANPRO_ID = '999003';
-const ANPRO_PW = 'Gccmeidaisky003';
+const {
+  ANPRO_URL, ANPRO_JUKU_LIST: JUKU_LIST_URL,
+  ANPRO_ID, ANPRO_PW,
+  validateRequiredEnv,
+} = require('../lib/config');
+const { sendTelegram, waitForTelegramCallback } = require('../lib/telegram');
+const { wait } = require('../lib/browser');
 
-const TELEGRAM_TOKEN = '8747647853:AAGdZh8StRFPie6Q9fUsLCecojSCqhMgpho';
-const TELEGRAM_CHAT_ID = '-5016632212';
-
-async function sendTelegram(text, replyMarkup) {
-  const params = { chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML' };
-  if (replyMarkup) params.reply_markup = replyMarkup;
-  return new Promise((resolve, reject) => {
-    const body = JSON.stringify(params);
-    const req = https.request({
-      hostname: 'api.telegram.org',
-      path: '/bot' + TELEGRAM_TOKEN + '/sendMessage',
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-    }, res => { let d=''; res.on('data',c=>d+=c); res.on('end',()=>resolve(JSON.parse(d))); });
-    req.on('error', reject);
-    req.write(body);
-    req.end();
-  });
-}
-
-let telegramOffset = 0;
-
-function telegramAPI(method, params) {
-  return new Promise((resolve, reject) => {
-    const body = JSON.stringify(params);
-    const req = https.request({
-      hostname: 'api.telegram.org',
-      path: '/bot' + TELEGRAM_TOKEN + '/' + method,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-    }, res => { let d=''; res.on('data',c=>d+=c); res.on('end',()=>resolve(JSON.parse(d))); });
-    req.on('error', reject);
-    req.write(body);
-    req.end();
-  });
-}
-
-/**
- * Telegramにボタン付きメッセージを送信し、コールバックを待機（最大5分）
- */
-async function waitForTelegramCallback(text, buttons) {
-  // 現在のoffsetを更新
-  const updates = await telegramAPI('getUpdates', { offset: telegramOffset, timeout: 1 });
-  if (updates.ok) for (const u of updates.result) telegramOffset = u.update_id + 1;
-
-  await sendTelegram(text, { inline_keyboard: buttons });
-  console.log('  Telegramの返信を待機中...');
-
-  const timeout = Date.now() + 300000;
-  while (Date.now() < timeout) {
-    const res = await telegramAPI('getUpdates', { offset: telegramOffset, timeout: 5 });
-    if (res.ok && res.result.length > 0) {
-      for (const u of res.result) {
-        telegramOffset = u.update_id + 1;
-        if (u.callback_query) {
-          await telegramAPI('answerCallbackQuery', { callback_query_id: u.callback_query.id, text: '確認しました' });
-          return u.callback_query.data;
-        }
-      }
-    }
-    await wait(2000);
-  }
-  console.log('  タイムアウト。デフォルト（会員）を適用');
-  return 'ck_member';
-}
+validateRequiredEnv(['TELEGRAM_TOKEN', 'TELEGRAM_CHAT_ID', 'ANPRO_ID', 'ANPRO_PW']);
 
 /**
  * anpro.jpにプログラミング塾IDを登録
@@ -86,7 +23,6 @@ async function registerAnpro(data) {
     headless: false,
     defaultViewport: null,
     args: ['--start-maximized', '--new-window'],
-    executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   });
 
   const page = await browser.newPage();

@@ -1,5 +1,8 @@
 const puppeteer = require('puppeteer');
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const { RAKURAKU_LOGIN, RAKURAKU_ID, RAKURAKU_PW, validateRequiredEnv } = require('../src/lib/config');
+const { wait } = require('../src/lib/browser');
+
+validateRequiredEnv(['RAKURAKU_ID', 'RAKURAKU_PW']);
 
 async function main() {
   console.log('=== テストデータ削除 ===\n');
@@ -8,7 +11,6 @@ async function main() {
     headless: false,
     defaultViewport: null,
     args: ['--start-maximized', '--new-window'],
-    executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   });
 
   const page = await browser.newPage();
@@ -19,10 +21,10 @@ async function main() {
 
   // 1. らくらく - テスト塾/テストフロー塾/さくら学習塾を削除
   console.log('--- 1. らくらく テストデータ削除 ---');
-  await page.goto('https://www.anyschool.jp/rakuraku_eduplus/k/menu.aspx', { waitUntil: 'networkidle2', timeout: 30000 });
+  await page.goto(RAKURAKU_LOGIN, { waitUntil: 'networkidle2', timeout: 30000 });
   await wait(2000);
-  await page.type('input[type="text"]', 'arima');
-  await page.type('input[type="password"]', 'b87w');
+  await page.type('input[type="text"]', RAKURAKU_ID);
+  await page.type('input[type="password"]', RAKURAKU_PW);
   await page.click('input[type="image"], input[type="submit"]');
   await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 30000 });
   console.log('  ログイン成功');

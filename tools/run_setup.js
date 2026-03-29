@@ -1,16 +1,11 @@
 const { google } = require('googleapis');
+const { getClaspCredentials, getScriptId } = require('../src/lib/config');
 
-// clasp の認証情報を使用
-// 認証情報は ~/.clasprc.json から取得
-const fs = require('fs');
-const path = require('path');
-const clasprc = JSON.parse(fs.readFileSync(path.join(require('os').homedir(), '.clasprc.json'), 'utf8'));
-const CLIENT_ID = clasprc.tokens.default.client_id;
-const CLIENT_SECRET = clasprc.tokens.default.client_secret;
-const REFRESH_TOKEN = clasprc.tokens.default.refresh_token;
-// Script IDは .clasp.json から取得
-const claspJson = JSON.parse(fs.readFileSync(path.join(__dirname, '.clasp.json'), 'utf8'));
-const SCRIPT_ID = claspJson.scriptId;
+const creds = getClaspCredentials();
+const CLIENT_ID = creds.clientId;
+const CLIENT_SECRET = creds.clientSecret;
+const REFRESH_TOKEN = creds.refreshToken;
+const SCRIPT_ID = getScriptId();
 
 async function main() {
   const oauth2Client = new google.auth.OAuth2(CLIENT_ID, CLIENT_SECRET);

@@ -261,30 +261,17 @@ function onFormSubmit(e) {
       }
 
       // Telegram通知
-      var TELEGRAM_TOKEN = '8747647853:AAGdZh8StRFPie6Q9fUsLCecojSCqhMgpho';
-      var TELEGRAM_CHAT_ID = '-5016632212';
-      try {
-        UrlFetchApp.fetch('https://api.telegram.org/bot' + TELEGRAM_TOKEN + '/sendMessage', {
-          method: 'post',
-          contentType: 'application/json',
-          payload: JSON.stringify({
-            chat_id: TELEGRAM_CHAT_ID,
-            text: '🔄 体験→本入会切替\n\n' +
-              '塾名: ' + (formData['塾名'] || '') + '\n' +
-              '既存ID: ' + existingId + '\n' +
-              '日時: ' + timestamp + '\n\n' +
-              '以下のシステムのステータスを本入会に切り替えてください:\n' +
-              '・らくらく: TEL会員→WEB会員\n' +
-              '・速読: 体験中→本入会\n' +
-              '・anpro: 体験中→本入会\n' +
-              '・eduplus: 体験塾→契約塾',
-            parse_mode: 'HTML',
-          }),
-          muteHttpExceptions: true,
-        });
-      } catch (e) {
-        Logger.log('Telegram通知エラー: ' + e.message);
-      }
+      sendTelegramNotification(
+        '🔄 体験→本入会切替\n\n' +
+        '塾名: ' + (formData['塾名'] || '') + '\n' +
+        '既存ID: ' + existingId + '\n' +
+        '日時: ' + timestamp + '\n\n' +
+        '以下のシステムのステータスを本入会に切り替えてください:\n' +
+        '・らくらく: TEL会員→WEB会員\n' +
+        '・速読: 体験中→本入会\n' +
+        '・anpro: 体験中→本入会\n' +
+        '・eduplus: 体験塾→契約塾'
+      );
 
       Logger.log('体験→本入会切替: ' + (formData['塾名'] || '') + ' (ID:' + existingId + ')');
     } else {
@@ -324,22 +311,12 @@ function onFormSubmit(e) {
 
   // 対象コンテンツを選択したのに「申込していない」を選んだ場合、Telegram通知
   if (needsAssociation && !userSaidYes) {
-    var TELEGRAM_TOKEN = '8747647853:AAGdZh8StRFPie6Q9fUsLCecojSCqhMgpho';
-    var TELEGRAM_CHAT_ID = '-5016632212';
-    var msg = '⚠️ 協会入会の不整合\n\n' +
+    sendTelegramNotification(
+      '⚠️ 協会入会の不整合\n\n' +
       '塾名: ' + (formData['塾名'] || '') + '\n' +
       '対象コンテンツを申込しているが、協会入会を「申込していない」と回答しています。\n' +
-      '手動で確認してください。';
-    try {
-      UrlFetchApp.fetch('https://api.telegram.org/bot' + TELEGRAM_TOKEN + '/sendMessage', {
-        method: 'post',
-        contentType: 'application/json',
-        payload: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: msg }),
-        muteHttpExceptions: true,
-      });
-    } catch (e) {
-      Logger.log('Telegram通知エラー: ' + e.message);
-    }
+      '手動で確認してください。'
+    );
   }
 
   // 6. Webhookでらくらく自動登録をトリガー

@@ -1,10 +1,9 @@
 const puppeteer = require('puppeteer');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-const RAKURAKU_LOGIN = 'https://www.anyschool.jp/rakuraku_eduplus/k/menu.aspx';
+const { RAKURAKU_LOGIN, RAKURAKU_ID, RAKURAKU_PW, validateRequiredEnv } = require('../src/lib/config');
+validateRequiredEnv(['RAKURAKU_ID', 'RAKURAKU_PW']);
 const USER_LIST_URL = 'https://www.anyschool.jp/rakuraku_eduplus/k/user_list.aspx';
-const RAKURAKU_ID = process.env.RAKURAKU_ID || 'arima';
-const RAKURAKU_PW = process.env.RAKURAKU_PW || 'b87w';
 
 async function main() {
   console.log('=== エクセル取込画面の解析 ===\n');
@@ -13,7 +12,6 @@ async function main() {
     headless: false,
     defaultViewport: null,
     args: ['--start-maximized', '--new-window'],
-    executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   });
 
   const page = await browser.newPage();

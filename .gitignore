@@ -1,12 +1,17 @@
-data.csv
+# 認証情報
+.env
 .clasp.json
 .clasprc.json
-node_modules/
-rakuraku_error.png
-rakuraku_test_input.png
-rakuraku_upload.csv
-rakuraku_upload.zip
-rakuraku_upload_utf8.csv
-tmp_data.txt
-tmp_data_sjis.txt
+
+# データファイル
+data.csv
+*.csv
+*.zip
+*.txt
 *.png
+
+# Node.js
+node_modules/
+
+# OS
+.DS_Store

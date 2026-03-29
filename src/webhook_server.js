@@ -15,47 +15,27 @@ const fs = require('fs');
 const path = require('path');
 const puppeteer = require('puppeteer');
 
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const {
+  RAKURAKU_LOGIN, RAKURAKU_UPLOAD_URL, RAKURAKU_USER_LIST,
+  RAKURAKU_ID, RAKURAKU_PW,
+  SPREADSHEET_ID, SHEET_RAKURAKU, SHEET_ALL,
+  PORT, FIELD_LIMITS,
+  getClaspCredentials, validateRequiredEnv,
+} = require('./lib/config');
+const { sendTelegram, telegramAPI, setOffset, getOffset } = require('./lib/telegram');
+const { wait } = require('./lib/browser');
 
-// ========== 設定 ==========
-const PORT = 3456;
-const TELEGRAM_TOKEN = '8747647853:AAGdZh8StRFPie6Q9fUsLCecojSCqhMgpho';
-const TELEGRAM_CHAT_ID = '-5016632212';
-
-const RAKURAKU_LOGIN = 'https://www.anyschool.jp/rakuraku_eduplus/k/menu.aspx';
-const RAKURAKU_UPLOAD_URL = 'https://www.anyschool.jp/rakuraku_eduplus/k/file_upload.aspx?mode=3';
-const RAKURAKU_USER_LIST = 'https://www.anyschool.jp/rakuraku_eduplus/k/user_list.aspx';
-const RAKURAKU_ID = process.env.RAKURAKU_ID || 'arima';
-const RAKURAKU_PW = process.env.RAKURAKU_PW || 'b87w';
-
-const SPREADSHEET_ID = '1QPkrGT_cNe49ugEfSZ_oc5PWOXSqD8JNSBw6uM6jIXM';
-const SHEET_RAKURAKU = 'らくらく登録用';
-const SHEET_ALL = '全件一覧';
+// 起動時に必須環境変数を確認
+validateRequiredEnv(['TELEGRAM_TOKEN', 'TELEGRAM_CHAT_ID', 'RAKURAKU_ID', 'RAKURAKU_PW']);
 
 // clasp認証情報
-const clasprc = JSON.parse(fs.readFileSync(path.join(require('os').homedir(), '.clasprc.json'), 'utf8'));
-const OAUTH_CLIENT_ID = clasprc.tokens.default.client_id;
-const OAUTH_CLIENT_SECRET = clasprc.tokens.default.client_secret;
-const OAUTH_REFRESH_TOKEN = clasprc.tokens.default.refresh_token;
-
-// 文字数制限（size属性ベース）
-const FIELD_LIMITS = {
-  '塾名': 20,
-  '塾名（ヨミ）': 20,
-  '代表者名': 20,
-  '代表者名（ヨミ）': 20,
-  '請求書宛名（会社名）': 20,
-  '請求書宛名（ヨミ）': 20,
-  '本社所在地 住所': 60,
-  '法人 電話番号': 20,
-  '窓口ご担当者名': 20,
-  '窓口ご担当者 メールアドレス': 20,
-  '法人 メールアドレス': 20,
-};
+const claspCreds = getClaspCredentials();
+const OAUTH_CLIENT_ID = claspCreds.clientId;
+const OAUTH_CLIENT_SECRET = claspCreds.clientSecret;
+const OAUTH_REFRESH_TOKEN = claspCreds.refreshToken;
 
 // 承認待ちキュー
 const pendingApprovals = new Map();
-let telegramOffset = 0;
 
 // ========== Google Sheets アクセス（CSV Export + API） ==========
 async function getAccessToken() {
@@ -225,45 +205,15 @@ async function updateSheetCell(sheetName, cell, value) {
 // GAS Web App URL
 let GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxWEmxgFWOFlkIreNXFKWIGpAXeLIcpyDDTPbv3BrUWwlIY0zNtpYZDSQ7fq8VVhKxI/exec';
 
-// ========== Telegram API ==========
-function telegramAPI(method, params) {
-  return new Promise((resolve, reject) => {
-    const data = JSON.stringify(params);
-    const options = {
-      hostname: 'api.telegram.org',
-      path: `/bot${TELEGRAM_TOKEN}/${method}`,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-    };
-    const req = https.request(options, res => {
-      const chunks = [];
-      res.on('data', c => chunks.push(c));
-      res.on('end', () => resolve(JSON.parse(Buffer.concat(chunks).toString())));
-    });
-    req.on('error', reject);
-    req.write(data);
-    req.end();
-  });
-}
-
-async function sendTelegram(text, replyMarkup) {
-  const params = {
-    chat_id: TELEGRAM_CHAT_ID,
-    text,
-    parse_mode: 'HTML',
-  };
-  if (replyMarkup) params.reply_markup = replyMarkup;
-  return telegramAPI('sendMessage', params);
-}
-
+// ========== Telegram ポーリング ==========
 async function pollTelegramUpdates() {
   const res = await telegramAPI('getUpdates', {
-    offset: telegramOffset,
+    offset: getOffset(),
     timeout: 1,
   });
   if (res.ok && res.result.length > 0) {
     for (const update of res.result) {
-      telegramOffset = update.update_id + 1;
+      setOffset(update.update_id + 1);
       if (update.callback_query) {
         const data = update.callback_query.data;
         handleTelegramCallback(data, update.callback_query);
@@ -495,7 +445,7 @@ function generateCSV(data, familyCode) {
   const password = studentCode.slice(-4);
 
   // テンプレートヘッダーを使用
-  const templatePath = path.resolve(__dirname, 'template_header.csv');
+  const templatePath = path.resolve(__dirname, '../templates/template_header.csv');
   const template = fs.readFileSync(templatePath);
   const nlPos = template.indexOf(0x0A);
   const header = template.slice(0, nlPos + 1); // CRLFまで
@@ -549,7 +499,6 @@ function generateCSV(data, familyCode) {
 async function uploadToRakuraku(zipPath) {
   const browser = await puppeteer.launch({
     headless: true,
-    executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   });
 
   const page = await browser.newPage();

@@ -1,10 +1,12 @@
 {
   "name": "rakuraku_form",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "2.0.0",
+  "description": "名大SKY コンテンツ自動登録システム（らくらく・eduplus・速読・AnPro）",
+  "main": "src/webhook_server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node src/webhook_server.js",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "push:gas": "clasp push --rootDir gas"
   },
   "repository": {
     "type": "git",

@@ -1,15 +1,18 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
-const wait = ms => new Promise(r => setTimeout(r, ms));
 
-const RAKURAKU_LOGIN = 'https://www.anyschool.jp/rakuraku_eduplus/k/menu.aspx';
-const UPLOAD_URL = 'https://www.anyschool.jp/rakuraku_eduplus/k/file_upload.aspx?mode=3';
-const USER_LIST_URL = 'https://www.anyschool.jp/rakuraku_eduplus/k/user_list.aspx';
-const RAKURAKU_ID = process.env.RAKURAKU_ID || 'arima';
-const RAKURAKU_PW = process.env.RAKURAKU_PW || 'b87w';
-const CSV_PATH = path.resolve(__dirname, 'rakuraku_upload.csv');
-const ZIP_PATH = path.resolve(__dirname, 'rakuraku_upload.zip');
+const {
+  RAKURAKU_LOGIN, RAKURAKU_UPLOAD_URL: UPLOAD_URL, RAKURAKU_USER_LIST: USER_LIST_URL,
+  RAKURAKU_ID, RAKURAKU_PW,
+  validateRequiredEnv,
+} = require('../lib/config');
+const { wait } = require('../lib/browser');
+
+validateRequiredEnv(['RAKURAKU_ID', 'RAKURAKU_PW']);
+
+const CSV_PATH = path.resolve(__dirname, '../../rakuraku_upload.csv');
+const ZIP_PATH = path.resolve(__dirname, '../../rakuraku_upload.zip');
 
 async function main() {
   console.log('=== らくらくCSVアップロード（メインページ方式） ===\n');
@@ -18,7 +21,6 @@ async function main() {
     headless: false,
     defaultViewport: null,
     args: ['--start-maximized', '--new-window'],
-    executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   });
 
   const page = await browser.newPage();

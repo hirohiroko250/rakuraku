@@ -7,7 +7,6 @@ async function main() {
   const browser = await puppeteer.launch({
     headless: false, defaultViewport: null,
     args: ['--start-maximized', '--new-window'],
-    executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   });
   const page = await browser.newPage();
   await page.goto(FORM_URL, { waitUntil: 'networkidle2', timeout: 30000 });

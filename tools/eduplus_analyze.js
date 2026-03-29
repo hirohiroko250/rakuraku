@@ -1,18 +1,20 @@
 const puppeteer = require('puppeteer');
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const { EDUPLUS_LOGIN, EDUPLUS_ID, EDUPLUS_PW, validateRequiredEnv } = require('../src/lib/config');
+const { wait } = require('../src/lib/browser');
+
+validateRequiredEnv(['EDUPLUS_ID', 'EDUPLUS_PW']);
 
 async function main() {
   const browser = await puppeteer.launch({
     headless: false, defaultViewport: null,
     args: ['--start-maximized', '--new-window'],
-    executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   });
   const page = await browser.newPage();
 
-  await page.goto('https://www.eduplus.jp/eduplus/idreg/master/master_login.aspx', { waitUntil: 'networkidle2', timeout: 30000 });
+  await page.goto(EDUPLUS_LOGIN, { waitUntil: 'networkidle2', timeout: 30000 });
   await wait(2000);
-  await page.type('#ms_index', 'master1');
-  await page.type('#ms_pass', 'kanrisha1650');
+  await page.type('#ms_index', EDUPLUS_ID);
+  await page.type('#ms_pass', EDUPLUS_PW);
   await page.click('#bms_login');
   await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 30000 }).catch(() => {});
   await wait(2000);

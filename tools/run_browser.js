@@ -9,7 +9,6 @@ const SCRIPT_URL = 'https://script.google.com/d/1z32pJNiJILUIC191MRgqiFunWD3PeJW
     defaultViewport: null,
     args: ['--start-maximized'],
     // 一時プロファイルを使用（既存Chromeと競合しない）
-    executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   });
 
   const pages = await browser.pages();

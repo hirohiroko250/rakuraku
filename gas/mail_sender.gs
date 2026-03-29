@@ -187,22 +187,12 @@ function sendEduplusMail(formData, registrationData) {
   Logger.log('eduplus メール送信完了: ' + result.sent + '/' + result.total + '件');
 
   // Telegram通知
-  var TELEGRAM_TOKEN = '8747647853:AAGdZh8StRFPie6Q9fUsLCecojSCqhMgpho';
-  var TELEGRAM_CHAT_ID = '-5016632212';
-  try {
-    UrlFetchApp.fetch('https://api.telegram.org/bot' + TELEGRAM_TOKEN + '/sendMessage', {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify({
-        chat_id: TELEGRAM_CHAT_ID,
-        text: '📧 eduplus ID通知メール送信完了\n\n' +
-          '塾名: ' + (formData['塾名'] || '') + '\n' +
-          '送信先: ' + result.sent + '件\n' +
-          'アドレス: ' + emails.filter(function(e) { return e; }).join(', '),
-      }),
-      muteHttpExceptions: true,
-    });
-  } catch (e) {}
+  sendTelegramNotification(
+    '📧 eduplus ID通知メール送信完了\n\n' +
+    '塾名: ' + (formData['塾名'] || '') + '\n' +
+    '送信先: ' + result.sent + '件\n' +
+    'アドレス: ' + emails.filter(function(e) { return e; }).join(', ')
+  );
 
   return result;
 }
@@ -239,22 +229,12 @@ function sendSokudokuMail(formData, registrationData) {
   Logger.log('速読 メール送信完了: ' + result.sent + '/' + result.total + '件');
 
   // Telegram通知
-  var TELEGRAM_TOKEN = '8747647853:AAGdZh8StRFPie6Q9fUsLCecojSCqhMgpho';
-  var TELEGRAM_CHAT_ID = '-5016632212';
-  try {
-    UrlFetchApp.fetch('https://api.telegram.org/bot' + TELEGRAM_TOKEN + '/sendMessage', {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify({
-        chat_id: TELEGRAM_CHAT_ID,
-        text: '📧 速読 ID通知メール送信完了\n\n' +
-          '塾名: ' + (formData['塾名'] || '') + '\n' +
-          '種別: ' + (registrationData.formType === 'trial' ? '体験' : '契約') + '\n' +
-          '送信先: ' + result.sent + '件',
-      }),
-      muteHttpExceptions: true,
-    });
-  } catch (e) {}
+  sendTelegramNotification(
+    '📧 速読 ID通知メール送信完了\n\n' +
+    '塾名: ' + (formData['塾名'] || '') + '\n' +
+    '種別: ' + (registrationData.formType === 'trial' ? '体験' : '契約') + '\n' +
+    '送信先: ' + result.sent + '件'
+  );
 
   return result;
 }

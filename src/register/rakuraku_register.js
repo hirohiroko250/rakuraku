@@ -1,10 +1,13 @@
 const puppeteer = require('puppeteer');
-const wait = ms => new Promise(r => setTimeout(r, ms));
 
-const RAKURAKU_LOGIN = 'https://www.anyschool.jp/rakuraku_eduplus/k/menu.aspx';
-const REGISTER_URL = 'https://www.anyschool.jp/rakuraku_eduplus/k/user_manager.aspx?index=0&dummy=';
-const RAKURAKU_ID = process.env.RAKURAKU_ID || 'arima';
-const RAKURAKU_PW = process.env.RAKURAKU_PW || 'b87w';
+const {
+  RAKURAKU_LOGIN, RAKURAKU_REGISTER_URL: REGISTER_URL,
+  RAKURAKU_ID, RAKURAKU_PW,
+  validateRequiredEnv,
+} = require('../lib/config');
+const { wait } = require('../lib/browser');
+
+validateRequiredEnv(['RAKURAKU_ID', 'RAKURAKU_PW']);
 
 // テストデータ
 const TEST = {
@@ -43,7 +46,6 @@ async function main() {
     headless: false,
     defaultViewport: null,
     args: ['--start-maximized', '--new-window'],
-    executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   });
 
   const page = await browser.newPage();
