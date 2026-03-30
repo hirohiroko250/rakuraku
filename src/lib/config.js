@@ -48,6 +48,10 @@ const ANPRO_JUKU_LIST = 'https://anpro.jp/JukuId/Index';
 const ANPRO_ID = process.env.ANPRO_ID;
 const ANPRO_PW = process.env.ANPRO_PW;
 
+// ========== 全国学力向上テスト ==========
+const GAKURYOKU_API_URL = process.env.GAKURYOKU_API_URL || 'https://kouzyoutest.com/api/schools/register-webhook/';
+const GAKURYOKU_API_KEY = process.env.GAKURYOKU_API_KEY;
+
 // ========== スプレッドシート ==========
 const SPREADSHEET_ID = process.env.SPREADSHEET_ID || '1QPkrGT_cNe49ugEfSZ_oc5PWOXSqD8JNSBw6uM6jIXM';
 const SHEET_RAKURAKU = 'らくらく登録用';
@@ -120,6 +124,8 @@ module.exports = {
   ANPRO_JUKU_LIST,
   ANPRO_ID,
   ANPRO_PW,
+  GAKURYOKU_API_URL,
+  GAKURYOKU_API_KEY,
   SPREADSHEET_ID,
   SHEET_RAKURAKU,
   SHEET_ALL,
